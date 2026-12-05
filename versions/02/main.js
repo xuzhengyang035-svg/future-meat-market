@@ -313,7 +313,7 @@ function renderProduct() {
     ${OPTIONS[k].map((opt) => techBlock(opt, `<label>${opt.label}</label>${seg(opt.key, opt.choices)}`)).join('')}
     <h4>Culture plan</h4>
     <div class="group"><label>Culture cycle</label>${seg('cycle', GROWTH.cycle)}</div>
-    ${techBlock(GROWTH, `<label>产量配方</label>${seg('plan', Object.entries(GROWTH.plan).map(([v, p]) => [v, p.x > 1 ? `${p.label} ×${p.x}` : p.label]))}`)}
+    ${techBlock(GROWTH, `<label>Yield formula</label>${seg('plan', Object.entries(GROWTH.plan).map(([v, p]) => [v, p.x > 1 ? `${p.label} ×${p.x}` : p.label]))}`)}
     <h4>Order</h4>
     <div class="group row"><label>Quantity</label>
       <div class="stepper"><button data-qty="-1">−</button><span>${o.qty}</span><button data-qty="1">+</button></div></div>
@@ -471,8 +471,8 @@ function showCallouts(list) {
     <div class="cbox${c.note ? ' note' : ''}${c.action ? ' act' : ''}" data-i="${i}">
       ${c.title ? `<b>${c.title}</b>` : ''}${c.price ? `<span class="pr">¥${c.price}</span>` : ''}
       ${c.line ? `<p>${c.line}</p>` : ''}${c.fine ? `<small>${c.fine}</small>` : ''}
-      ${c.buy ? `<button data-buy="${c.buy}">加入购物车</button>` : ''}
-      ${c.flip !== undefined ? `<button data-flip="${c.flip}">翻过来看看</button><div class="flipnote"></div>` : ''}
+      ${c.buy ? `<button data-buy="${c.buy}">Add to cart</button>` : ''}
+      ${c.flip !== undefined ? `<button data-flip="${c.flip}">Turn it over</button><div class="flipnote"></div>` : ''}
       ${c.action ? `<button data-go="${c.action[1]}">${c.action[0]}</button>` : ''}
     </div>`).join('');
   callouts = list.map((c, i) => ({ c, el: box.children[i], v: new THREE.Vector3(...c.at) }));
@@ -831,7 +831,7 @@ function tankPanel() {
     <div class="eyebrow">${t.name} · ${t.size}${mine ? ' · your batch' : ''}</div>
     <h2>${SPECIES[sp].title}</h2>
     <p class="lead">${mine ? (state.batch.demo ? 'Demo batch. Once you order, your portion will grow in this tank.' : `Order ${state.batch.no} is growing here.`) : 'Another customer’s order.'}</p>
-    <dl class="rows">${row('Progress', `第 ${day} / ${cycle} days`)}${row('Cell density', dens + ' /mL')}${row('Viability', via + ' %')}
+    <dl class="rows">${row('Progress', `Day ${day} / ${cycle} days`)}${row('Cell density', dens + ' /mL')}${row('Viability', via + ' %')}
       ${row('Cell line', SPECIES[sp].id)}${row('Donor', '<span class="redact" data-redact>██████████</span>')}</dl>
     <button class="lbtn" data-act="tanks">← Back to the hall</button>`;
 }

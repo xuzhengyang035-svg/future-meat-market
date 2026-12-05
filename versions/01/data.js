@@ -152,7 +152,7 @@ export const ASK = [
   ['Can I visit the cell bank?', 'For biosafety and trade secrets, visitors may not enter the cell bank. Live data for every batch is on the data wall.'],
 ];
 export const ASK_FALLBACK = 'Thanks for asking! The terminal can\'t answer this one; we have passed it to customer service.';
-export const ASK_ANIMAL = /Donor|动物|屠宰|牛|猪|鸡|鱼|活检|取样|采集|痛|死|活着|农场|牧场|福利/;
+export const ASK_ANIMAL = /\b(donor|animal|slaughter|kill|cow|pig|chicken|fish|biopsy|sample|collect|pain|hurt|die|dead|alive|farm|ranch|welfare)/i;
 
 // ------------------------------------------------------------------ Shop：走近之后的标注 (像观察室里“Your batch”那样，用引线指向实物）
 // at 是三维锚点，dx/dy 是标注框相对锚点的屏幕偏移 (像素）
