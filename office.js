@@ -1,3 +1,4 @@
+import { placeMat } from './worn-mats.js';
 // 办公室：门口左手边，从大厅左墙开一道门进去（原来那里是杂货架，杂货架挪到了门面左边那段墙前）。
 // 管文件、记录：供体登记簿、细胞系档案柜、批次白板、监控屏；后墙一道铁门通往仓库。
 // 坐标：大厅左墙在 x = −7.0（墙厚 0.1，办公室这一面在 −7.1）。办公室内部 x −10.6…−7.1，z 1.2…5.0，吊顶 2.9 m。
@@ -48,6 +49,7 @@ export function buildOffice(ctx) {
   // 地：旧的灰色 PVC 地板，接缝发黑；进门处一块铝压条
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0 + 0.1, Z1 - Z0), pbr('worn_tile_floor', X1 - X0 + 0.1, Z1 - Z0, { size: 1.6, color: 0x9c9a8e, roughness: 0.7 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set((X0 + X1 + 0.1) / 2, 0.0, (Z0 + Z1) / 2); g.add(floor);
+  placeMat(g, 'office', -9.93, 3.06, 1.22, 1.71, 0.025);
   box(0.12, 0.006, DZ1 - DZ0, M.steel, X1 + 0.05, 0.003, (DZ0 + DZ1) / 2, g);
   // 吊顶：矿棉板（照片扫描），有水渍
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(X1 - X0, Z1 - Z0), pbr('OfficeCeiling003', X1 - X0, Z1 - Z0, { size: 1.2, color: 0xd8d6cc }));

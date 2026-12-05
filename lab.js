@@ -1,3 +1,4 @@
+import { placeMat } from './worn-mats.js';
 // 加工间参观廊：熟客可以隔着玻璃看。玻璃后面不是光鲜的大罐车间，而是一个地下作坊——
 // 正对玻璃的一排采样床用蓝帘隔开，后面是工作区和回收角，顶上吊着三座高位罐。
 // 观众站在参观廊里；玻璃前的展台上是“你的批次”——一个台式灌流培养罐，里面的肉在长大。
@@ -383,6 +384,7 @@ export function createLab(env) {
   const gFloor = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), pbr('worn_tile_floor', 10, 5, { size: 2.4, roughness: 0.78, envMapIntensity: 0.7, color: 0xd6e0dc }));   // less mirror, more tile: it read as a black hole
   gFloor.rotation.x = -Math.PI / 2; gFloor.position.set(0, 0, 1.5);
   root.add(gFloor);
+  placeMat(root, 'rubber', 0.45, 0.03, 1.92, 0.78);
   const gCeil = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), pbr('OfficeCeiling003', 10, 5, { size: 1.2, roughness: 0.9, color: 0x6a6a66 }));   // 矿棉板吊顶（照片扫描）
   gCeil.rotation.x = Math.PI / 2; gCeil.position.set(0, 3, 1.5);
   root.add(gCeil);
