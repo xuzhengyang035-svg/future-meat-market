@@ -12,10 +12,11 @@ const SLOT = 0.6, STEPS = { tile: [0, 1, 2, 3, 4, 5, 6, 7], concrete: [8, 9, 10]
 // verb: reverb length (s) and how much of it; hum: the machines you hear in the background.
 const ROOMS = {
   street:    { verb: [0.6, 0.06], rain: { out: [1.0, 18000], window: 0, roof: 0 }, hum: {} },
-  room:      { verb: [1.1, 0.16], rain: { out: [0.30, 900], window: 0.22, roof: 0 }, hum: { fridge: 0.9 } },
-  office:    { verb: [0.45, 0.10], rain: { out: [0.16, 600], window: 0.30, roof: 0 }, hum: { tube: 0.8 } },
-  warehouse: { verb: [2.4, 0.30], rain: { out: [0.14, 450], window: 0, roof: 0.55 }, hum: { plant: 1 } },
-  lab:       { verb: [1.5, 0.20], rain: { out: [0.06, 380], window: 0, roof: 0.06 }, hum: { lab: 1 } },
+  // indoors the rain is mostly overhead: the roof layer, darker the more floors/ceiling there are above you
+  room:      { verb: [1.1, 0.16], rain: { out: [0.45, 1200], window: 0.30, roof: [0.85, 2600] }, hum: { fridge: 0.9 } },
+  office:    { verb: [0.45, 0.10], rain: { out: [0.35, 900], window: 0.35, roof: [0.95, 2200] }, hum: { tube: 0.8 } },
+  warehouse: { verb: [2.4, 0.30], rain: { out: [0.35, 800], window: 0, roof: [1.6, 12000] }, hum: { plant: 1 } },
+  lab:       { verb: [1.5, 0.20], rain: { out: [0.30, 700], window: 0, roof: [0.75, 1700] }, hum: { lab: 1 } },
 };
 
 let ctx = null, master, dry, verbIn, verbs = [], verbOn = 0, buf = {}, loaded = null, room = null, muted = false, lastStep = {};
@@ -69,7 +70,9 @@ function start() {
       const s = ctx.createBufferSource(); s.buffer = buf[f]; s.loop = true;
       const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000;
       const g = ctx.createGain(); g.gain.value = 0;
-      s.connect(lp).connect(g).connect(dry); s.start(0, Math.random() * buf[f].duration);
+      s.connect(lp).connect(g).connect(dry);
+      if (k === 'roof') { const v = ctx.createGain(); v.gain.value = 0.6; g.connect(v).connect(verbIn); }   // rain overhead fills the room
+      s.start(0, Math.random() * buf[f].duration);
       rain[k] = { lp, g };
     }
     const r = room; room = null; if (r) setRoom(r);       // silent until the first frame of a place says where we are
