@@ -152,6 +152,7 @@ export const WH_MARQUEE = 'Storage · staff only · ';
 // 仓库里走动（像街景）：站位 + 相邻关系。每个站位只显示通往相邻站位的箭头（贴在地上），点一下走过去一段；
 //   [x, z, 眼睛高度]（月台上 2.75）；边上的第三项是路上要经过的点（楼梯、绕开叉车和防撞柱、穿过货架之间的横通道）
 export const WH_NAV = {
+  surface: 'concrete',                       // footsteps when the floor under you can't be read
   // 七个固定点位。routes = 点位之间画好的路：via 是拐点 [x, z, 地面高度]；markA / markB = 两个方向的路标放在路上第几米（不写就用 path.mark）
   eye: 1.65, fov: 64, pitch: -9, start: 'door',
   path: { mark: 3.2, width: 0.36 },

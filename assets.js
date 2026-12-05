@@ -40,6 +40,8 @@ export function pbr(name, w = 1, h = 1, { size = 1.5, color, roughness = 1, meta
   if (ao && has.ao) { m.aoMap = T('ao', false); m.aoMapIntensity = 1; }
   m.normalScale.set(normalScale, normalScale);
   if (color !== undefined) m.color.set(color);
+  m.userData.tex = name;                         // footsteps read this to know what the floor is made of
+  if (m.map) m.map.userData.tex = name;          // (kept on the texture too, for materials rebuilt from these maps)
   return m;
 }
 // 给几何体补一套 uv1（aoMap 用）
@@ -213,6 +215,7 @@ export function userMat(file, w = 1, h = 1, { size = 1, bump = 0, offset, rotati
   const map = userMap(file, w / size, h / size, { offset, rotation });
   const m = new (physical ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial)({ map, ...rest });
   if (bump) { m.bumpMap = map; m.bumpScale = bump; }
+  m.userData.tex = file;
   return m;
 }
 

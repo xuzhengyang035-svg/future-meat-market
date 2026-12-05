@@ -1,0 +1,17 @@
+Sound recordings, all CC0 (public domain) from freesound.org, trimmed and levelled for this site.
+
+steps.mp3        footsteps on tile:      https://freesound.org/s/138086/  (daboy291)
+                 footsteps on concrete:  https://freesound.org/s/727367/  (mrmonkeychunkey)
+                 footsteps on pavement:  https://freesound.org/s/205817/  (Yuval)
+                 puddle footsteps:       https://freesound.org/s/531566/  (patchytherat)
+rain_out.mp3     https://freesound.org/s/238431/  (PhilllChabbb)
+rain_window.mp3  https://freesound.org/s/243781/  (bastipictures)
+rain_roof.mp3    https://freesound.org/s/637780/  (kyles)
+door_shop.mp3    https://freesound.org/s/726253/  (bigspamtonfan69)
+door_metal.mp3   https://freesound.org/s/880543/  (MalikArsYasakani)
+fridge_*.mp3     https://freesound.org/s/218334/  (SpliceSound)
+pack.mp3         https://freesound.org/s/829366/  (MeanRaccoon)
+page.mp3         https://freesound.org/s/177867/  (mmaruska)
+curtain.mp3      https://freesound.org/s/876104/  (Mihacappy)
+
+Machine hum, tube buzz, terminal ticks and the ear-tag clack are synthesised in sound.js.

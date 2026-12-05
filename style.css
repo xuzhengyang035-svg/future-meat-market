@@ -719,3 +719,10 @@ body.mouselook .hs { pointer-events: none; }
 .hs.close .halo { animation: hs-open .6s ease-out; }
 @keyframes hs-open { 0% { box-shadow: 0 0 0 0 rgba(236,250,246,.55); } 100% { box-shadow: 0 0 0 14px rgba(236,250,246,0); } }
 .hs:not(.close):hover .halo, .hs:not(.close).aim .halo { width: var(--hit, 64px); height: var(--hit, 64px); border-color: #fff; }
+
+/* sound on / off */
+.soundbtn { position: fixed; right: 18px; bottom: 44px; z-index: 21; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(14,16,16,.55); color: #f2f7f5; display: grid; place-items: center; cursor: pointer; backdrop-filter: blur(6px); transition: background .2s, opacity .3s; }
+.soundbtn:hover { background: rgba(14,16,16,.8); }
+.soundbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.soundbtn svg path:first-child { fill: currentColor; stroke: none; }
+body.inspecting .soundbtn, body.pad-held .soundbtn { opacity: 0; pointer-events: none; }

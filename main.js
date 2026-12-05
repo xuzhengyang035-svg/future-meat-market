@@ -1,5 +1,6 @@
 import { gbp } from './money.js';
 import * as THREE from 'three';
+import * as SFX from './sound.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createRoom } from './room.js';
 import { createLab } from './lab.js';
@@ -232,7 +233,9 @@ function aimTick() {
     if (lt?.free && lt.id === 'ask' && lt.uv) best = null;                        // on the terminal's screen: the screen itself wins over its ring
     aimLab = !best && lt?.free ? lt : null;
     const onKiosk = !!(aimLab?.id === 'ask' && aimLab.uv);                           // looking at the terminal: it wakes up and lists its questions
-    aimRow = onKiosk ? lab.kiosk.aim(aimLab.uv) : false;
+    const row = onKiosk ? lab.kiosk.aim(aimLab.uv) : false;
+    if (row !== false && row !== aimRow) SFX.tick();                              // a soft tick as the pointer moves onto another question
+    aimRow = row;
     if (!onKiosk && state.view === 'lab' && lab && !state.focus) lab.kiosk.aim(null);
   } else aimLab = null;
   setAim(best);
@@ -244,7 +247,7 @@ addEventListener('pointerdown', (e) => {                                        
   if (locked()) {
     e.stopImmediatePropagation(); e.preventDefault();
     if (aimed) { const el = aimed; setAim(null); el.click(); }
-    else if (aimRow) { lab.kiosk.ask(aimLab.uv); }                                 // ask it right here: the answer types out on the screen
+    else if (aimRow) { SFX.confirm(); lab.kiosk.ask(aimLab.uv); }                                 // ask it right here: the answer types out on the screen
     else if (aimLab) { location.hash = '#/lab/' + aimLab.id; }
     return;
   }
@@ -328,6 +331,7 @@ function holdPad(on) {
   const grp = pad.group;
   if (on && !padHeld) {
     padHover(false, true);
+    SFX.lift();
     padHeld = { parent: grp.parent, pos: grp.position.clone(), quat: grp.quaternion.clone(), k: { t: 0 } };
     const wp = grp.getWorldPosition(new THREE.Vector3()), wq = grp.getWorldQuaternion(new THREE.Quaternion());
     room.scene.attach(grp);
@@ -340,6 +344,7 @@ function holdPad(on) {
     document.body.classList.add('pad-held'); fridge.menu.setHover(-1); psLayer.style.visibility = 'hidden';   // 拿在眼前时不显示任何交互点
   } else if (!on && padHeld) {
     const h = padHeld; padHeld = null;
+    SFX.lower();
     gsap.killTweensOf(h.k);
     const p0 = grp.position.clone(), q0 = grp.quaternion.clone(), k = { t: 0 };
     gsap.to(k, { t: 1, duration: 0.5, ease: 'power2.inOut', onUpdate: () => { grp.position.lerpVectors(p0, h.from.p, k.t); grp.quaternion.slerpQuaternions(q0, h.from.q, k.t); },
@@ -495,12 +500,14 @@ const whEls = makeHotspots(WH_HOTSPOTS, sceneLayer('whspots'), sceneSpot);
 let lastDragMoved = 0;
 let roomMove, labChosen = false, labChoice = null;
 const onStep = () => { hideTutorial(); hideInfo(); canvas.style.cursor = ''; };
+const onFootstep = (surface, speed) => SFX.footstep(surface, speed);
+SFX.initSound();
 const NAV = {
-  warehouse: createNav({ scene: { add: (o) => wh.scene.add(o), remove: (o) => wh?.scene.remove(o) }, graph: WH_NAV, camera, eye: WH_EYE, look: whLook, home: SCENE_HOME.warehouse, onStep, world: () => wh?.scene,
+  warehouse: createNav({ scene: { add: (o) => wh.scene.add(o), remove: (o) => wh?.scene.remove(o) }, graph: WH_NAV, camera, eye: WH_EYE, look: whLook, home: SCENE_HOME.warehouse, onStep, onFootstep, world: () => wh?.scene,
     visible: () => state.view === 'warehouse' && !state.sfocus && !FC.on }),
-  room: createNav({ scene: { add: (o) => room.scene.add(o), remove: (o) => room?.scene.remove(o) }, graph: ROOM_NAV, camera, eye: ROOM_EYE, look, home: { eye: new THREE.Vector3() }, onStep, world: () => room?.scene,
+  room: createNav({ scene: { add: (o) => room.scene.add(o), remove: (o) => room?.scene.remove(o) }, graph: ROOM_NAV, camera, eye: ROOM_EYE, look, home: { eye: new THREE.Vector3() }, onStep, onFootstep, world: () => room?.scene,
     visible: () => state.view === 'room' && !state.rfocus && !state.busy && !roomMove?.isActive() }),
-  lab: createNav({ scene: { add: (o) => lab.scene.add(o), remove: (o) => lab?.scene.remove(o) }, graph: LAB_NAV, camera, eye: LAB_EYE, look: labLook, home: { eye: new THREE.Vector3() }, onStep, world: () => lab?.scene,
+  lab: createNav({ scene: { add: (o) => lab.scene.add(o), remove: (o) => lab?.scene.remove(o) }, graph: LAB_NAV, camera, eye: LAB_EYE, look: labLook, home: { eye: new THREE.Vector3() }, onStep, onFootstep, world: () => lab?.scene,
     visible: () => state.view === 'lab' && labChosen && !state.focus && !FC.on && !labWalk?.isActive() }),
 };
 window.__nav = NAV;   // 调试
@@ -534,7 +541,7 @@ canvas.addEventListener('pointermove', (e) => {
   room.ledger.hover(side);
   canvas.style.cursor = side ? 'pointer' : '';
 });
-canvas.addEventListener('click', (e) => { const side = bookSide(e); if (side) room.ledger.turn(side); });
+canvas.addEventListener('click', (e) => { const side = bookSide(e); if (side) { SFX.page(); room.ledger.turn(side); } });
 const labRay = new THREE.Raycaster(), labNdc = new THREE.Vector2();
 const LAB_THINGS = { notice: { v: new THREE.Vector3(4.95, 1.45, 2.45), r: 0.42 }, ask: { v: new THREE.Vector3(3.9, 1.15, 0.35), r: 0.4 } };
 function labThing(e) {
@@ -570,7 +577,7 @@ canvas.addEventListener('click', (e) => {
   if (t.id === 'ask' && state.focus === 'ask') lab.kiosk.click(t.uv);
 });
 addEventListener('keydown', (e) => {
-  if (state.view === 'room' && state.rfocus === 'records' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); room.ledger.warm?.(renderer); return room.ledger.turn(e.code === 'ArrowRight' ? 1 : -1); }
+  if (state.view === 'room' && state.rfocus === 'records' && (e.code === 'ArrowRight' || e.code === 'ArrowLeft')) { e.preventDefault(); room.ledger.warm?.(renderer); SFX.page(); return room.ledger.turn(e.code === 'ArrowRight' ? 1 : -1); }
   if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
   if (e.key === 'Enter' && e.target.closest?.('button')) return;            // 焦点在按钮上：回车就是按那个按钮
   if (!inspector.active && NAV[state.view]?.key(e.code)) { e.preventDefault(); hideTutorial(); }
@@ -756,7 +763,7 @@ function openProduct(k, mode = 'stock') {
     setMarquee(`Grow to order · ${SPECIES[k].title} · cell line ${SPECIES[k].id} · `);
     return;
   }
-  gsap.to(fridge.door.rotation, { y: -1.8, duration: 1.0, ease: 'power2.inOut' });   // 现货：开门把最前面那一盒拿出来给你看
+  gsap.to(fridge.door.rotation, { y: -1.8, duration: 1.0, ease: 'power2.inOut' }); SFX.fridgeOpen();   // 现货：开门把最前面那一盒拿出来给你看
   gsap.timeline()
     .to(hero.position, { z: 0.55, duration: 0.5, ease: 'power2.out', delay: 0.5 })
     .to(hero.position, { x: -0.22, y: 1.16, z: 0.62, duration: 0.9, ease: 'power3.inOut' })
@@ -770,6 +777,7 @@ function openProduct(k, mode = 'stock') {
 function takePack() {
   const k = state.sel; if (!k || state.mode !== 'stock') return;
   const pack = stockPack(k);
+  SFX.pack();
   if (!state.basket.some((b) => b.k === k)) state.basket.push({ k, ...pack });
   const hero = heroOf(k);
   gsap.killTweensOf([hero.position, hero.rotation, hero.scale]);
@@ -795,6 +803,7 @@ function closeProduct(instant = false) {
   gsap.to(hero.rotation, { x: home.r.x, y: home.r.y, duration: d });
   gsap.to(hero.scale, { x: home.s, y: home.s, z: home.s, duration: d });
   hero.visible = true;                                                             // 拿走的那一盒：店员又从后面补上一盒
+  if (!instant && fridge.door.rotation.y < -0.3) setTimeout(SFX.fridgeClose, 1200);
   gsap.to(fridge.door.rotation, { y: 0, duration: instant ? 0 : 0.9, delay: instant ? 0 : 0.6, ease: 'power2.inOut' });
   fridge.screen.material = new THREE.MeshBasicMaterial({ map: originalScreenMap, toneMapped: false, color: screenTint });
   state.sel = null; state.mode = null; state.fscreen = null;
@@ -1047,8 +1056,8 @@ const inspector = createInspector({
   getLight: () => FOCUS_LIGHT[state.view],
   loadTextures: loadTexturesOf,
   compile: (o) => { const sc = placeOf(state.view)?.scene; return sc ? renderer.compileAsync(o, camera, sc).catch(() => {}) : null; },
-  onOpen: () => { document.body.classList.add('inspecting'); hoverOff(); },
-  onClose: () => document.body.classList.remove('inspecting'),
+  onOpen: () => { document.body.classList.add('inspecting'); hoverOff(); SFX.lift(); setTimeout(SFX.tag, 260); },
+  onClose: () => { document.body.classList.remove('inspecting'); SFX.lower(); },
 });
 function showCallouts(list) {
   const box = calloutLayer.querySelector('.boxes');
@@ -1486,7 +1495,7 @@ function updateLabControls() {
   const text = state.focus === 'ward' ? 'Close the curtain' : 'Open the curtain';
   if (labDraw.textContent !== text) labDraw.textContent = text;
 }
-let focusTimer;
+let focusTimer, curtainOpen = false;
 function closeLabUI() {
   hideInfo();
   hud.classList.remove('on');
@@ -1513,7 +1522,9 @@ function focusLab(sub) {
   if (state.focus === sub) return;
   if (labChoice) labChoice.classList.remove('on');
   labChosen = true;
-  lab.setCurtain(sub === 'ward' || sub === 'hall' || LAB_WARD.has(sub));
+  const drawn = sub === 'ward' || sub === 'hall' || LAB_WARD.has(sub);
+  if (drawn !== curtainOpen) { curtainOpen = drawn; SFX.curtain(4.2); }
+  lab.setCurtain(drawn);
   hideTutorial();
   closeLabUI();
   NAV.lab.stop();
@@ -1656,6 +1667,8 @@ function watchFps() {
 }
 function fade(fn, label, view) {
   const f = $('#fade');
+  const from = state.view === 'room' && NAV.room.station === 'office' ? 'office' : state.view, to = label === 'BACK OFFICE' ? 'office' : view;
+  if (from !== to && from !== 'boot') SFX.door((from === 'street' || to === 'street') ? 'shop' : (from === 'office' || to === 'office') ? 'office' : 'metal', otherPlaceBuilt(view));
   clearTimeout(fadeTimer);
   f.querySelector('.tl').textContent = label;
   f.classList.remove('out'); void f.offsetWidth; f.classList.add('on');
@@ -1834,6 +1847,7 @@ function loop() {
   if (preparing || !readyViews.has(state.view)) { requestAnimationFrame(loop); return; }                    // 正在备场景：盖着转场画面，不用画
   watchFps();
   aimTick();
+  SFX.setRoom(state.view === 'room' && NAV.room.station === 'office' ? 'office' : state.view);
   inspector.update(dt);
   // 批次一直在长，不管观众在不在看
   stepBatch(state.batch, dt);

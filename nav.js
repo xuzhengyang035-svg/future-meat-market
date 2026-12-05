@@ -104,7 +104,7 @@ const DISC = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fill"
   + '<path class="point" d="M50 28 L70 64 Q71.5 68 67.5 67 L50 59 L32.5 67 Q28.5 68 30 64 Z"/></svg>';
 const TURN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 4 10l5 5M4.5 10H15a5 5 0 0 1 0 10h-3"/></svg>';
 
-export function createNav({ scene, graph, camera, eye, look, home, visible, onStep, world }) {
+export function createNav({ scene, graph, camera, eye, look, home, visible, onStep, onFootstep, world }) {
   const opt = { mark: 3.0, width: 0.34, radius: 1.3, ...graph.path };
   const pace = { speed: 2.4, stairs: 1.1, accel: 1.3, turn: 62, ...graph.pace };
   const node = (id) => graph.nodes[id];
@@ -278,8 +278,35 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
     begin(to, from, rev, path, clamp(rev.total - d, 0, rev.total), yawV, pitchV);
   }
 
+  // footsteps: every 74 cm the eye travels on foot (free walking or walking a route) is one step; what the floor is
+  // made of comes from the texture name of the widest surface under you
+  const SURF = [[/checker|tile/i, 'tile'], [/concrete/i, 'concrete'], [/asphalt|brick|pav|cobble/i, 'street']];
+  let stepAcc = 0, stepX = null, stepZ = 0;
+  function floorUnder() {
+    solids ??= collectSolids(); if (!solids) return graph.surface || 'tile';
+    let best = null;
+    for (const s of solids) {
+      const b = s.box;
+      if (eye.x < b.min.x || eye.x > b.max.x || eye.z < b.min.z || eye.z > b.max.z) continue;
+      if (b.max.y > eye.y - 0.9 || b.max.y < eye.y - graph.eye - 0.4) continue;      // must be under your feet, not a table top
+      if (Math.min(b.max.x - b.min.x, b.max.z - b.min.z) < 0.7) continue;
+      if (!best || b.max.y > best.box.max.y) best = s;
+    }
+    const mt = best && (Array.isArray(best.m.material) ? best.m.material[0] : best.m.material), tex = mt?.userData?.tex || mt?.map?.userData?.tex || '';
+    for (const [re, k] of SURF) if (re.test(tex)) return k;
+    return graph.surface || 'tile';
+  }
+  function senseSteps(dt) {
+    if (stepX === null) { stepX = eye.x; stepZ = eye.z; return; }
+    const d = Math.hypot(eye.x - stepX, eye.z - stepZ); stepX = eye.x; stepZ = eye.z;
+    if (d > 0.5 || d < 1e-4) { if (d > 0.5) stepAcc = 0; return; }                   // a jump = someone placed us; standing still
+    stepAcc += d;
+    if (stepAcc >= 0.74) { stepAcc -= 0.74; onFootstep?.(floorUnder(), d / Math.max(dt, 1e-3)); }
+  }
+
   // 每一帧走一点
-  function tick(dt) {
+  function tick(dt) { move(dt); if (onFootstep && visible()) senseSteps(dt); else stepX = null; }
+  function move(dt) {
     if (!walk) { if (visible()) freeTick(dt); else { held.clear(); vel.set(0, 0); } return; }
     const { path } = walk, left = path.total - walk.d;
     let want, lean = 0;
