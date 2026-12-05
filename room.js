@@ -935,19 +935,6 @@ export function createRoom(env) {
     items: (g, y) => { condiments(g, -0.05, y, 0.0); box(0.34, 0.012, 0.26, M.red, 0.3, y + 0.006, 0.2, g); } });
   table(-2.1, 0.7, Math.PI / 2, { cloth: 'tartan2', cw: 0.62, cd: TD + 0.5, drop: 0.25, seed: 12, slip: [0.45, 0.02], twist: 0.04, stiff: 0.2, state: 'used', clear: [[0.4, -0.05, 0.2], [-0.1, -0.2, 0.1]],
     items: (g, y) => { condiments(g, 0.4, y, -0.05); tent(g, -0.1, y, -0.2, [['REFER A FRIEND', 26, '#222', 0.4, 700], ['£3.00 off first order', 24, '#7a2420', 0.72, 600]]); } });
-  // 前面靠窗一张小方桌：钢腿、蓝格子布垂得长一点，桌上只有烟灰缸和一杯没喝完的茶；两把塑料椅
-  { const g = new THREE.Group(); g.position.set(-4.3, 0, 3.05); g.rotation.y = 0.12; room.add(g);
-    const leg = new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 0.5, metalness: 0.6, map: grimeMap(58) });
-    cyl(0.025, 0.025, 0.72, leg, 0, 0.36, 0, g, 10); for (const a of [0, 1, 2, 3]) { const f = box(0.36, 0.02, 0.04, leg, 0, 0.012, 0, g); f.rotation.y = a * Math.PI / 4 + 0.4; }
-    box(0.72, 0.025, 0.72, userMat('wood_dark.webp', 1, 1, { size: 0.8, roughness: 0.55 }), 0, 0.7375, 0, g);
-    g.add(tablecloth({ w: 0.72, d: 0.72, drop: 0.32, top: 0.75, mat: clothMat('blue', 1.36, 1.36), seed: 21, twist: 0.35, slip: [0.03, -0.04], stiff: 0.15 }));
-    ITEM.ashtray(g, 0.12, 0.754, -0.1, { seed: 4, n: 6 }); ITEM.mug(g, -0.15, 0.754, 0.12, { enamel: true, level: 0.15, ry: 2 });
-    ITEM.napkin(g, -0.05, 0.754, -0.2, { seed: 77 });
-    model('cigarette_pack', { pos: [0.2, 0.754, 0.14], rot: 1.1, parent: g }); model('vintage_lighter', { pos: [0.27, 0.754, 0.05], rot: 0.3, sit: true, parent: g });
-    blob(-4.3, 3.05, 1.2);
-    const c1 = ageChair(model('plastic_monobloc_chair_01', { pos: [-4.25, 0, 4.23], rot: Math.PI + 0.3, parent: room }), { tint: 0xf2f1ec, grime: 0.25, scratch: 0.3, seed: 1 });   // 座位前沿离垂下的桌布还有 20 cm；比较新的一把
-    { const cu = seatCushion({ mat: pbr('gingham_check', 0.38, 0.36, { size: 0.32, color: 0xf0e4dc }), seed: 3, sag: 0.8, dirt: 0.45, h: 0.045 }); cu.position.set(0.01, 0.445, 0.06); cu.rotation.y = 0.06; c1.add(cu); }   // 红格子坐垫
-    ageChair(model('plastic_monobloc_chair_01', { pos: [-3.4, 0, 2.75], rot: -1.2, parent: room }), { tint: 0xe4d8ba, grime: 0.7, scratch: 0.8, dirt: 'SurfaceImperfections009', scr: 'Scratches003', seed: 2 }); }   // 晒黄、划得很花
   model('ceiling_fan', { pos: [-4.6, HT, 2.4], rot: 0.3, parent: room });                    // 用餐区上面的吊扇
   model('ceiling_fan', { pos: [-1.5, HT, 1.6], rot: 0.9, parent: room });                    // 第二台：第三张桌子和门口之间（避开管子、灯管和吊灯）
 
@@ -1307,7 +1294,6 @@ export function createRoom(env) {
   //   被拉开、转了个角度的两把，墙角叠起来的一摞（同款塑料椅可以套叠，每把比下面一把高 6 cm 左右）
   { const c3 = ageChair(model('plastic_monobloc_chair_01', { pos: [-2.92, 0, -1.38], rot: 2.4, parent: room }), { tint: 0xd6d4cc, grime: 0.8, scratch: 0.5, dirt: 'SurfaceImperfections013', seed: 3 });      // 第一张桌子尽头（让出冷柜前面站人的地方）；发灰、脏
     const cu = seatCushion({ mat: pbr('floral_jacquard', 0.38, 0.36, { size: 0.4, color: 0xfff4e8 }), seed: 7, sag: 1.2, dirt: 0.55, h: 0.05 }); cu.position.set(-0.015, 0.445, 0.07); cu.rotation.y = -0.1; c3.add(cu); }   // 褪色的提花布垫，塌得厉害
-  ageChair(model('plastic_monobloc_chair_01', { pos: [-6.2, 0, 2.72], rot: -0.6, parent: room }), { tint: 0xece8de, grime: 0.45, scratch: 0.55, dirt: 'SurfaceImperfections005', scr: 'Scratches003', seed: 4 });      // 第二张桌子长凳后面
   { const c5 = ageChair(model('plastic_monobloc_chair_01', { pos: [-0.42, 0, 1.3], rot: 0.9, parent: room }), { tint: 0xe8dcc0, grime: 0.55, scratch: 0.7, dirt: 'SurfaceImperfections009', seed: 5 });       // 第三张桌子尽头，被拉开；晒黄
     const cu = seatCushion({ mat: pbr('denim_fabric_03', 0.38, 0.36, { size: 0.35, color: 0xd0d8e0 }), seed: 11, sag: 1, dirt: 0.55, h: 0.04 }); cu.position.set(0.02, 0.445, 0.05); cu.rotation.y = 0.12; c5.add(cu); }   // 旧牛仔布垫
   ageChair(model('plastic_monobloc_chair_01', { pos: [-6.5, 0, -3.5], rot: 0.25, parent: room }), { tint: 0xd2ccbc, grime: 1, scratch: 0.9, dirt: 'SurfaceImperfections003', scr: 'Scratches003', seed: 6 });   // 墙角一把（这款椅子的模型不能套叠，摞起来一定穿插，所以不摞）；最旧、最脏
