@@ -24,7 +24,7 @@ function poster(root) {
     g.fillStyle = '#6b6762'; g.font = `400 24px ${SANS}`; g.fillText('Every order grows right here, behind this glass.', W * 0.06, H * 0.85);
     ageCanvas(g, W, H, { amount: 0.8, seed: 12 });
   });
-  const board = new THREE.Group(); board.position.set(4.985, 1.95, 0.6); board.rotation.y = -Math.PI / 2; root.add(board);
+  const board = new THREE.Group(); board.position.set(4.985, 1.74, 1.82); board.rotation.y = -Math.PI / 2; board.scale.setScalar(0.55); root.add(board);   // a 1.3 m foam-board print, clear of the brand panel above the terminal
   const face = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.1), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.55 }));
   face.position.z = 0.006; board.add(face);
   board.add(Object.assign(new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.01), new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.8 })), {}));
@@ -85,7 +85,7 @@ function createNotice(root) {
   for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 9 + 1) * 0.0018 + Math.max(0, Math.abs(p.getX(i)) - 0.2) * 0.02 * (p.getY(i) < 0 ? 1 : 0.4));
   geo.computeVertexNormals();
   const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, normalMap: paper.normalMap, roughness: 0.82 }));
-  mesh.position.set(4.99, 1.45, 2.45); mesh.rotation.y = -Math.PI / 2; root.add(mesh);
+  mesh.position.set(4.99, 1.45, 3.05); mesh.rotation.y = -Math.PI / 2; root.add(mesh);
   const tape = pbr('Tape001', 1, 1, { size: 1, roughness: 0.6, color: 0xe8e2c8 }); tape.transparent = true;
   for (const [x, y, a] of [[-0.24, 0.34, 0.7], [0.24, 0.34, -0.6], [-0.24, -0.34, -0.7], [0.24, -0.34, 0.5]]) {
     const t = new THREE.Mesh(new THREE.PlaneGeometry(0.08, 0.026), tape); t.position.set(x, y, 0.003); t.rotation.z = a; mesh.add(t);
@@ -144,14 +144,16 @@ function brochureRack(root) {
 const SW = 1000, SH = 700;
 function createKiosk(root) {
   const kiosk = new THREE.Group(); kiosk.position.set(3.9, 0, 0.35); kiosk.rotation.y = -0.5; root.add(kiosk);
-  const paint = pbr('PaintedMetal006', 0.4, 1.2, { size: 0.5, color: 0x6f7472, metalness: 0.3, roughness: 1 });
-  const dark = pbr('PaintedMetal008', 0.5, 0.4, { size: 0.5, color: 0x2b2e30, metalness: 0.3, roughness: 1 });
+  // white powder-coated steel, chipped at the corners and edges where trolleys and bags knock it (a real scan: white paint, rust in the chips)
+  const paint = pbr('PaintedMetal012', 0.4, 1.2, { size: 2.2, color: 0xf4f2ec, metalness: 0.3, roughness: 0.9 });   // one scan tile spans 2.2 m: only a few chips on a 30 cm column
+  const dark = pbr('PaintedMetal012', 0.5, 0.4, { size: 2.6, color: 0xe2e0d8, metalness: 0.3, roughness: 0.85 });
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); kiosk.add(o); return o; };
   add(new THREE.BoxGeometry(0.44, 0.025, 0.38), dark, 0, 0.0125, 0);
   add(new THREE.BoxGeometry(0.3, 0.9, 0.2), paint, 0, 0.475, -0.02);
   add(new THREE.BoxGeometry(0.34, 0.04, 0.26), dark, 0, 0.94, -0.02);
-  decal('Scratches003', kiosk, { pos: [0, 0.3, 0.081], w: 0.3, h: 0.5, color: 0x2a2a28, opacity: 0.7 });
-  decal('SurfaceImperfections015', kiosk, { pos: [0, 0.55, 0.0805], w: 0.3, h: 0.8, color: 0x3a3a34, opacity: 0.6 });
+  decal('Scratches003', kiosk, { pos: [0, 0.3, 0.081], w: 0.3, h: 0.5, color: 0x6c6a62, opacity: 0.4 });
+  decal('SurfaceImperfections015', kiosk, { pos: [0, 0.55, 0.0805], w: 0.3, h: 0.8, color: 0x6a6052, opacity: 0.35 });
+  decal('Leaking006', kiosk, { pos: [0, 0.18, 0.0808], w: 0.3, h: 0.36, color: 0x7a6a50, opacity: 0.35 });   // grime splashed up from the mop
   const head = new THREE.Group(); head.position.set(0, 1.18, 0.02); head.rotation.x = -0.35; kiosk.add(head);
   const hbox = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.35, 0.07), dark); head.add(hbox);
   const neck = add(new THREE.BoxGeometry(0.08, 0.2, 0.06), dark, 0, 1.02, -0.02); neck.rotation.x = -0.15;

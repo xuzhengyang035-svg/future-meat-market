@@ -117,10 +117,10 @@ const FilmShader = {
 //   清晰度：按屏幕的真实像素画（2880 × 1800 就画 2880 × 1800）；普通 1080p 屏画到 1.4 倍再缩回来，边缘就是顺的。
 //   不再用多重采样：它让每一道全屏后期都多写一遍，一帧 51 ms，去掉以后 23 ms（Intel Arc 实测），省下来的正好换成像素。
 let core = null;
-export const quality = { scale: 1 };
+export const quality = { scale: 1, maxPixels: 0 };                               // maxPixels: a lower ceiling for heavy places (the lab)
 const MAX_PIXELS = 5.3e6;                                                     // 2880 × 1800 是 5.2 百万；4K 屏收到这个数
 export function pixelRatio() {
-  const fit = Math.sqrt(MAX_PIXELS / (innerWidth * innerHeight));
+  const fit = Math.sqrt((quality.maxPixels || MAX_PIXELS) / (innerWidth * innerHeight));
   return Math.min(Math.max(devicePixelRatio, 1.4), 2, fit) * quality.scale;
 }
 // 遮蔽、辉光本来就是糊的：像素再多也只按这么大算

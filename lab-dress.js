@@ -4,6 +4,7 @@
 //   参观廊：墙上的水渍、踢脚线一圈的脏、撕掉海报留下的胶带印；玻璃上贴着几张不挡视线的小贴纸；显微镜台上一摞歪歪斜斜的单子。
 // 依据：猪耳缘静脉最好扎、要镇静或保定，留置针用胶布和纱布固定（https://open.lib.umn.edu/largeanimalsurgery/chapter/swine-sedation-and-anesthesia）。
 import * as THREE from 'three';
+import { signMaterial } from './lab-wear.js';
 import { DecalGeometry } from 'three/addons/geometries/DecalGeometry.js';
 import { canvasTexture } from './textures.js';
 import { pbr, decal } from './assets.js';
@@ -337,11 +338,12 @@ export function glassStickers(root) {
       g.fillStyle = '#141414'; g.beginPath(); g.arc(W / 2, H / 2, W / 2 - 2, 0, 7); g.fill(); g.fillStyle = '#f4f1ea'; g.textAlign = 'center';
       g.font = `800 20px ${SANS}`; g.fillText('BULK', W / 2, H * 0.42); g.fillText('ORDERS', W / 2, H * 0.58); g.font = `500 12px ${MONO}`; g.fillText('ASK STAFF', W / 2, H * 0.74); wear(g, W, H, 50); } },
   ];
-  for (const s of items) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), new THREE.MeshStandardMaterial({ map: sticker(s.draw, s.w, s.h), transparent: true, depthWrite: false, roughness: 0.45 }));
+  items.forEach((s, i) => {
+    const mat = signMaterial(s.w, s.h, (g, W, H) => { g.clearRect(0, 0, W, H); s.draw(g, W, H); }, { kind: 'vinyl', ppm: 1400, max: 1400, transparent: true, seed: 40 + i, amount: 0.9, chips: 0.5 });   // printed vinyl, faded and scuffed by real scans
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(s.w, s.h), mat);
     m.position.set(s.at[0], s.at[1], -0.988); m.rotation.z = rr(-0.04, 0.04); m.renderOrder = 8;
     root.add(m);
-  }
+  });
 }
 
 // ------------------------------------------------------------------ 一摞单子：每张转一点、错开一点，有几张卷了角

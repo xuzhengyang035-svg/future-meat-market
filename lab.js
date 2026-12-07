@@ -15,6 +15,9 @@ import { SPECIES, LAB_DEEP } from './data.js';
 import { pbr, model, decal, userDecal } from './assets.js';
 import { ITEM } from './dress.js';
 import { curve } from './growth.js';
+import { createMonitor } from './lab-monitor.js';
+import { exitSign, fireSign, noPhotoSticker, cellBankSign, staffOnlyVinyl, shopDoor, rug } from './lab-plates.js';
+import { signMaterial, weatherTexture } from './lab-wear.js';
 import { createCurtain } from './curtain.js';
 import { lightCone, glowColumn, hazeLayer, dustMotes } from './atmosphere.js';
 import { dressWard, dirtyCorridor, glassStickers, paperStack, dirtyHall } from './lab-dress.js';
@@ -100,21 +103,6 @@ const textSign = (lines, w, h, o = {}) => canvasTexture(w, h, (g, W, H) => {
   }
 });
 
-function noPhotoSticker() {
-  return canvasTexture(256, 256, (g, W) => {
-    g.clearRect(0, 0, W, W);
-    g.fillStyle = 'rgba(255,255,255,.92)';
-    g.beginPath(); g.arc(W / 2, W / 2, 120, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#c4262e'; g.lineWidth = 18;
-    g.beginPath(); g.arc(W / 2, W / 2, 104, 0, Math.PI * 2); g.stroke();
-    g.fillStyle = '#222';
-    g.fillRect(70, 98, 116, 76); g.fillRect(104, 84, 40, 18);
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 136, 24, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = '#c4262e'; g.lineWidth = 18;
-    g.beginPath(); g.moveTo(54, 54); g.lineTo(202, 202); g.stroke();
-  });
-}
-
 function frostedTexture() {
   return canvasTexture(512, 1024, (g, W, H) => {
     g.fillStyle = '#c9d0d2'; g.fillRect(0, 0, W, H);
@@ -127,9 +115,6 @@ function frostedTexture() {
     g.fillStyle = 'rgba(120,200,255,.35)'; g.fillRect(80, 180, 60, 40);
     g.filter = 'none';
     g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, W, H);
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(0, H * 0.46, W, 70);
-    g.fillStyle = '#c4262e'; g.font = `600 30px ${SANS}`; g.textAlign = 'center';
-    g.fillText('STAFF ONLY · NO VISITORS', W / 2, H * 0.46 + 46);
   });
 }
 
@@ -141,149 +126,6 @@ const screenTex = (title, rows) => canvasTexture(512, 320, (g, W, H) => {
   g.font = `400 21px ${MONO}`;
   rows.forEach((r, i) => { g.fillStyle = i % 2 ? '#9fd0a0' : '#e6f2e6'; g.fillText(r, 22, 100 + i * 34); });
 });
-
-// ------------------------------------------------------------------ 数据墙（生命数据化）
-const CELLS = (() => {
-  seed = 19;
-  const a = [];
-  for (let i = 0; i < 460; i++) {
-    const ang = rand() * Math.PI * 2, rr = Math.sqrt(rand());
-    const type = rand() < 0.14 ? 'fat' : rand() < 0.5 ? 'tube' : 'blast';
-    a.push({ x: Math.cos(ang) * rr * 1.25, y: Math.sin(ang) * rr * 0.78, s: type === 'fat' ? 13 + rand() * 9 : 7 + rand() * 6, rot: -0.5 + (rand() - 0.5) * 0.5, type, ph: rand() * 6 });
-  }
-  return a.sort((p, q) => Math.hypot(p.x, p.y) - Math.hypot(q.x, q.y));
-})();
-const LOG = (() => {
-  seed = 41;
-  const ids = ['G-0221', 'B-0417', 'P-0932', 'F-1180'];
-  return Array.from({ length: 13 }, (_, i) => ({ no: 'FM-' + Math.floor(1000 + rand() * 9000), cell: ids[Math.floor(rand() * 4)], day: 1 + Math.floor(rand() * 27), via: (96.2 + rand() * 2.6).toFixed(1) }));
-})();
-
-export function drawDataWall(g, W, H, t, b, r) {
-  g.fillStyle = '#06080a'; g.fillRect(0, 0, W, H);
-  g.strokeStyle = 'rgba(255,255,255,.035)'; g.lineWidth = 1;
-  for (let x = 0; x < W; x += 40) { g.beginPath(); g.moveTo(x + 0.5, 0); g.lineTo(x + 0.5, H); g.stroke(); }
-  for (let y = 0; y < H; y += 40) { g.beginPath(); g.moveTo(0, y + 0.5); g.lineTo(W, y + 0.5); g.stroke(); }
-  const corner = (x, y, w, h) => {
-    g.strokeStyle = 'rgba(184,255,106,.6)'; g.lineWidth = 2;
-    for (const [cx, cy, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) {
-      g.beginPath(); g.moveTo(cx + dx * 16, cy); g.lineTo(cx, cy); g.lineTo(cx, cy + dy * 16); g.stroke();
-    }
-  };
-  g.textAlign = 'left';
-  // 顶栏
-  g.font = `500 22px ${MONO}`; g.fillStyle = '#dfe8e0';
-  g.fillText('FUTURE MEAT · CULTIVATION MONITOR · HALL 02', 40, 52);
-  g.textAlign = 'right'; g.fillStyle = GREEN;
-  g.fillText(`${Math.floor(t * 2) % 2 ? '●' : '○'} LIVE  ${new Date().toLocaleString('en-GB', { hour12: false })}`, W - 40, 52);
-  g.textAlign = 'left';
-  g.fillStyle = 'rgba(184,255,106,.35)'; g.fillRect(40, 70, W - 80, 1);
-
-  // 左：关键数字
-  const kpi = [
-    ['ACTIVE BATCHES', (3412 + Math.floor(t / 6) % 9).toLocaleString('en-GB')],
-    ['OUTPUT TODAY', (1284.6 + t * 0.03).toFixed(1) + ' kg'],
-    ['MEAN DOUBLING TIME', '21.8 h'],
-    ['ANIMALS SLAUGHTERED', '0'],
-  ];
-  kpi.forEach(([l, v], i) => {
-    const y = 150 + i * 168;
-    g.font = `400 17px ${MONO}`; g.fillStyle = GREEN; g.fillText(l, 50, y);
-    g.font = `300 62px ${MONO}`; g.fillStyle = '#f2f5f2'; g.fillText(v, 46, y + 70);
-    g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(50, y + 96, 380, 1);
-  });
-
-  // 中：标本式的细胞团 + 标注
-  const cx = W * 0.5, cy = H * 0.4, R = 200;
-  corner(cx - 330, cy - 250, 660, 500);
-  g.font = `400 15px ${MONO}`; g.fillStyle = '#8fa592';
-  g.fillText(`SPECIMEN · ${b.cell} · ${b.reactor} · ${b.name ? '"' + b.name + '"' : b.no}`, cx - 314, cy - 222);
-  const n = Math.floor(60 + r.f * (CELLS.length - 60));
-  for (let i = 0; i < n; i++) {
-    const c = CELLS[i];
-    const x = cx + c.x * R, y = cy + c.y * R;
-    const pulse = 1 + Math.sin(t * 1.4 + c.ph) * 0.04;
-    g.save(); g.translate(x, y); g.rotate(c.rot);
-    g.beginPath();
-    if (c.type === 'tube') g.ellipse(0, 0, c.s * 2.6 * pulse, c.s * 0.55, 0, 0, Math.PI * 2);
-    else if (c.type === 'fat') g.arc(0, 0, c.s * pulse, 0, Math.PI * 2);
-    else g.ellipse(0, 0, c.s * 1.2 * pulse, c.s * 0.8, 0, 0, Math.PI * 2);
-    g.fillStyle = c.type === 'fat' ? 'rgba(255,240,210,.10)' : 'rgba(240,120,138,.14)';
-    g.fill();
-    g.strokeStyle = c.type === 'fat' ? 'rgba(255,240,210,.55)' : 'rgba(184,255,106,.55)';
-    g.lineWidth = 1; g.stroke();
-    g.fillStyle = 'rgba(230,240,230,.8)';
-    g.fillRect(-1.5, -1.5, 3, 3);
-    g.restore();
-  }
-  const callouts = [
-    [CELLS[3], -1, 'MYOTUBE'], [CELLS[40], 1, 'MYOBLAST'],
-    [CELLS.find((c) => c.type === 'fat'), 1, 'ADIPOCYTE'], [CELLS[22], -1, 'SCAFFOLD'],
-  ];
-  callouts.forEach(([c, side, text], i) => {
-    const x = cx + c.x * R, y = cy + c.y * R;
-    const ex = cx + side * 300, ey = cy - 150 + i * 90;
-    g.strokeStyle = 'rgba(230,240,230,.7)'; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(x, y); g.lineTo(ex - side * 40, ey); g.lineTo(ex, ey); g.stroke();
-    g.strokeRect(x - 4, y - 4, 8, 8);
-    g.font = `400 14px ${MONO}`; g.fillStyle = '#e6ece6'; g.textAlign = side > 0 ? 'right' : 'left';
-    g.fillText(text, ex, ey - 8);
-    g.textAlign = 'left';
-  });
-
-  // 中下：你的批次的生长曲线
-  const gx = cx - 300, gy = H * 0.74, gw = 600, gh = 150;
-  g.font = `400 15px ${MONO}`; g.fillStyle = GREEN;
-  g.fillText(`BATCH ${b.no} · GROWTH N/K · DAY ${String(r.day).padStart(2, '0')}/${b.cycle}`, gx, gy - 16);
-  g.strokeStyle = 'rgba(255,255,255,.18)';
-  g.strokeRect(gx, gy, gw, gh);
-  const cv = curve(b, 60);
-  g.beginPath();
-  cv.forEach((v, i) => { const x = gx + (i / 60) * gw, y = gy + gh - v * (gh - 10); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  g.strokeStyle = 'rgba(230,240,230,.4)'; g.lineWidth = 1.5; g.stroke();
-  g.beginPath();
-  const upto = Math.round(r.p * 60);
-  for (let i = 0; i <= upto; i++) { const x = gx + (i / 60) * gw, y = gy + gh - cv[i] * (gh - 10); i ? g.lineTo(x, y) : g.moveTo(x, y); }
-  g.strokeStyle = GREEN; g.lineWidth = 3; g.stroke();
-  const px = gx + r.p * gw, py = gy + gh - r.f * (gh - 10);
-  g.fillStyle = GREEN; g.fillRect(px - 5, py - 5, 10, 10);
-
-  // 右：批次记录（供体一栏永远是空的）
-  const tx = W - 470;
-  g.font = `400 17px ${MONO}`; g.fillStyle = GREEN; g.fillText('BATCH LOG', tx, 150);
-  const cols = [['BATCH', 0], ['LINE', 110], ['DAY', 220], ['VIAB.', 290], ['DONOR*', 380]];
-  g.font = `400 14px ${MONO}`; g.fillStyle = '#8fa592';
-  cols.forEach(([c, x]) => g.fillText(c, tx + x, 184));
-  const rows = LOG.slice();
-  rows.splice(2, 0, { no: b.no, cell: b.cell, day: r.day, via: r.viability.toFixed(1), mine: true });
-  rows.forEach((row, i) => {
-    const y = 218 + i * 31;
-    if (row.mine) { g.fillStyle = 'rgba(184,255,106,.16)'; g.fillRect(tx - 10, y - 21, 460, 29); }
-    g.fillStyle = row.mine ? GREEN : '#dfe8e0';
-    g.font = `400 15px ${MONO}`;
-    g.fillText(row.mine && b.name ? `"${b.name}"` : row.no, tx, y);
-    g.fillText(row.cell, tx + 110, y);
-    g.fillText(String(row.day).padStart(2, '0'), tx + 220, y);
-    g.fillText(row.via + '%', tx + 290, y);
-    g.fillStyle = '#56615a'; g.fillText('—', tx + 380, y);
-  });
-  // 反应器液位
-  g.fillStyle = GREEN; g.font = `400 15px ${MONO}`; g.fillText('REACTORS BR-01 ~ BR-12', tx, 712);
-  for (let i = 0; i < 12; i++) {
-    const lvl = 0.55 + 0.4 * Math.abs(Math.sin(i * 1.7 + t * 0.05));
-    const x = tx + i * 37;
-    g.strokeStyle = 'rgba(255,255,255,.2)'; g.strokeRect(x, 728, 24, 90);
-    g.fillStyle = i === 1 ? GREEN : 'rgba(230,240,230,.55)';
-    g.fillRect(x + 3, 728 + 90 * (1 - lvl) + 3, 18, 90 * lvl - 6);
-  }
-  // 底栏
-  g.fillStyle = 'rgba(184,255,106,.35)'; g.fillRect(40, H - 52, W - 80, 1);
-  g.font = `400 14px ${MONO}`; g.fillStyle = '#8fa592';
-  g.fillText('REFRESH 5s · EVERY CELL ON RECORD', 40, H - 24);
-  g.textAlign = 'right';
-  g.fillText('* DONOR DATA IS OUTSIDE THE SCOPE OF THIS SYSTEM', W - 40, H - 24);
-  g.textAlign = 'left';
-}
 
 // ------------------------------------------------------------------ 台式培养罐（你的批次）
 // 点云只取部分顶点，否则肉很小的时候会被绿点糊满
@@ -385,6 +227,7 @@ export function createLab(env) {
   gFloor.rotation.x = -Math.PI / 2; gFloor.position.set(0, 0, 1.5);
   root.add(gFloor);
   placeMat(root, 'rubber', 0.45, 0.03, 1.92, 0.78);
+  rug(root, 0.15, 2.05, 3.0, 2.0, 0.16);                                // a big old kilim thrown down crooked in the middle of the gallery
   const gCeil = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), pbr('OfficeCeiling003', 10, 5, { size: 1.2, roughness: 0.9, color: 0x6a6a66 }));   // 矿棉板吊顶（照片扫描）
   gCeil.rotation.x = Math.PI / 2; gCeil.position.set(0, 3, 1.5);
   root.add(gCeil);
@@ -411,16 +254,19 @@ export function createLab(env) {
   box(8.4, 0.05, 0.3, M.frame, 0.8, 0.875, -0.95, root);
   box(1.8, 3, 0.2, wallMat(1.8, 3), -4.3, 1.5, -1.0, root);
   const labIdentity = porkBrandTexture('wall', 'Cultivation lab', 'PILOT PRODUCTION');
-  box(0.046, 0.99, 1.95, M.steel, 4.972, 2.27, 0.95, root);
-  plane(1.88, 0.94, labIdentity, 4.945, 2.27, 0.95, -Math.PI / 2, root);
-  plane(1.26, 0.63, labIdentity, -1.55, 2.1, 3.981, Math.PI, root, false);
-  plane(0.14, 0.14, noPhotoSticker(), -3.15, 2.5, -0.99, 0, root);
-  plane(0.14, 0.14, noPhotoSticker(), 4.75, 2.5, -0.99, 0, root);
+  // the brand panel: a painted aluminium tray sign, screwed to the tiles, years of corridor dust on it (it used to overlap the poster)
+  const brandArt = (g, W, H) => g.drawImage(labIdentity.image, 0, 0, W, H);
+  box(0.04, 0.8, 1.56, M.steel, 4.976, 2.33, 0.12, root);
+  plane(1.5, 0.75, signMaterial(1.5, 0.75, brandArt, { kind: 'metal', amount: 0.9, seed: 31, holes: [[0.015, 0.03], [0.985, 0.03], [0.015, 0.97], [0.985, 0.97]] }), 4.954, 2.33, 0.12, -Math.PI / 2, root);
+  plane(1.26, 0.63, signMaterial(1.26, 0.63, brandArt, { kind: 'metal', amount: 1, seed: 47, holes: [[0.015, 0.03], [0.985, 0.03], [0.015, 0.97], [0.985, 0.97]] }), -1.55, 2.1, 3.981, Math.PI, root);
+  noPhotoSticker(root, -3.15, 2.5, -0.985, 0, 2);
+  noPhotoSticker(root, 4.75, 2.5, -0.985, 0, 5);
 
   // 细胞库：磨砂玻璃门、红色标牌、读卡器
   box(1.12, 2.2, 0.06, M.frame, -4.25, 1.1, -0.88, root);
   plane(1.0, 2.1, frostedTexture(), -4.25, 1.07, -0.845, 0, root, false);
-  slab(plane(1.3, 0.24, textSign([['CELL BANK · NO VISITORS', 30, '#ffffff', 0.62, 500, SANS, 'center']], 640, 118, { bg: '#b3262d' }), -4.25, 2.42, -0.89, 0, root), { depth: 0.005 });
+  cellBankSign(root, -4.25, 2.42, -0.888, 0);
+  staffOnlyVinyl(root, -4.25, 1.58, -0.843, 0);
   box(0.08, 0.13, 0.03, M.frame, -3.6, 1.2, -0.87, root);
   const led = box(0.014, 0.014, 0.01, M.ledRed, -3.6, 1.24, -0.853, root);
 
@@ -435,9 +281,10 @@ export function createLab(env) {
   benchStain(root, 1.37, 0.9362, FZ + 0.03, 0.55, 0.7);
   const vesR = jacketVessel(root, 2.15, FZ, M);
   const plate = (txt, sub, x, hi) => slab(plane(0.5, 0.09, textSign([[txt, 30, hi ? '#ffffff' : '#1d1f22', 0.48, 500, SANS], [sub, 20, hi ? 'rgba(255,255,255,.75)' : '#6b6762', 0.85, 400, MONO]], 400, 72, { bg: hi ? '#b3262d' : '#ebe9e4' }), x, 0.83, FZ + 0.336, 0, root, false), { depth: 0.004 });
-  plate('CULTIVATED CHICKEN', 'BR-01 · G-0221', 0.55, false);
-  const myPlate = plate('YOUR BATCH', 'BR-02 · DEMO', 1.35, true);
-  plate('CULTIVATED PORK', 'BR-03 · P-0932', 2.15, false);
+  const aged = (o, seed) => { weatherTexture((o.userData.face || o.material).map, 0.5, 0.09, { kind: 'laminate', amount: 0.9, seed }); return o; };
+  aged(plate('CULTIVATED CHICKEN', 'BR-01 · G-0221', 0.55, false), 14);
+  const myPlate = aged(plate('YOUR BATCH', 'BR-02 · DEMO', 1.35, true), 15);
+  aged(plate('CULTIVATED PORK', 'BR-03 · P-0932', 2.15, false), 16);
   for (const [x, i] of [[0.55, 7], [1.35, 12], [2.15, 7]]) {
     const s = new THREE.SpotLight(x > 1 && x < 2 ? 0xd6ffd8 : 0xffb868, i, 3.4, 0.36, 0.6, 1.4);
     s.position.set(x, 2.8, FZ + 0.4); s.target.position.set(x, 1.0, FZ);
@@ -462,15 +309,15 @@ export function createLab(env) {
   decal('Leaking004', root, { pos: [4.99, 2.55, 3.2], rot: [0, -Math.PI / 2, 0], w: 1.0, h: 1.2, color: 0x6a5a44, opacity: 0.6 });
 
   // 左墙：生长数据墙
-  const dataTex = canvasTexture(1600, 900, (g, W, H) => { g.fillStyle = '#06080a'; g.fillRect(0, 0, W, H); });
+  const monitor = createMonitor();
   box(0.06, 1.56, 2.74, M.frame, -4.97, 1.75, 1.6, root);
-  plane(2.6, 1.4625, dataTex, -4.935, 1.75, 1.6, Math.PI / 2, root);
+  plane(2.6, 1.4625, monitor.texture, -4.935, 1.75, 1.6, Math.PI / 2, root);
   screenGlass(root, 2.6, 1.4625, { x: -4.935, y: 1.75, z: 1.6, ry: Math.PI / 2, seed: 2 });
 
   // 右墙：品牌展板、参观须知（指上去有反应）、宣传册架；提问终端（屏幕就是界面）
   const signs = createSigns(root);
   for (const x of [-2.6, 1.0]) { const l = new THREE.PointLight(0xffcf9a, 2.2, 5.5, 1.8); l.position.set(x, 2.75, 2.2); root.add(l); }   // 参观廊顶上的灯条：只给地面留一点暖色，不把整条廊照亮
-  for (const [from, to, i, ang] of [[[3.55, 2.95, 0.95], [3.9, 1.0, 0.35], 7, 0.42], [[4.35, 2.95, 2.0], [4.99, 1.4, 2.4], 5, 0.36], [[4.3, 2.95, 0.4], [4.99, 1.8, 0.6], 6, 0.6]]) {   // 右墙这一段：终端、须知、展板头顶各一盏暖色射灯
+  for (const [from, to, i, ang] of [[[3.55, 2.95, 0.95], [3.9, 1.0, 0.35], 7, 0.42], [[4.35, 2.95, 2.7], [4.99, 1.45, 3.05], 5, 0.36], [[4.3, 2.95, 1.0], [4.99, 1.9, 1.1], 6, 0.75]]) {   // 右墙这一段：终端、须知、展板头顶各一盏暖色射灯
     const l = new THREE.SpotLight(0xffc48a, i, 4.5, ang, 0.55, 1.6); l.position.set(...from); l.target.position.set(...to); root.add(l, l.target);
     const d = new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
     lightCone(root, from, d.toArray(), { length: d.length() * 0.9, radius: Math.tan(ang) * d.length() * 0.8, top: 0.05, color: 0xffc08a, strength: 0.16 });
@@ -483,8 +330,8 @@ export function createLab(env) {
 
   // 后墙：回门店的门
   box(1.1, 2.2, 0.06, M.frame, 3.6, 1.1, 3.98, root);
-  plane(1.0, 2.1, textSign([['←  STORE', 60, '#ffffff', 0.12, 500, SANS, 'center'], ['BACK TO THE SHOP', 24, 'rgba(255,255,255,.6)', 0.17, 500, MONO, 'center']], 400, 840, { bg: '#3a3c40' }), 3.6, 1.07, 3.945, Math.PI, root, false);
-  slab(plane(0.42, 0.14, textSign([['EXIT', 40, '#ffffff', 0.7, 600, SANS, 'center']], 300, 100, { bg: '#1f8a4c' }), 3.6, 2.42, 3.99, Math.PI, root), { depth: 0.045, edge: 0xdedad2 });
+  shopDoor(root, 3.6, 3.955, Math.PI);                                     // a plain steel door: no words on it, the floor marker says where it goes
+  exitSign(root, 3.6, 2.4, 3.962, Math.PI);
   box(1.8, 0.42, 0.45, M.frame, -0.6, 0.21, 2.9, root);
   box(1.76, 0.06, 0.42, M.fabric, -0.6, 0.45, 2.9, root);
 
@@ -677,14 +524,14 @@ export function createLab(env) {
     d.position.set(x, 2.985, z); root.add(d);
   }
   model('korean_fire_extinguisher_01', { pos: [4.55, 0, 3.8], rot: Math.PI, parent: root });   // a real scanned extinguisher (the same one as in the shop), not a red tube
-  slab(plane(0.2, 0.26, textSign([['FIRE', 44, '#fff', 0.45, 600, SANS, 'center'], ['EXTINGUISHER', 18, '#fff', 0.8, 500, MONO, 'center']], 200, 260, { bg: '#c8211f' }), 4.55, 1.05, 3.99, Math.PI, root), { depth: 0.003 });
+  fireSign(root, 4.55, 1.32, 3.988, Math.PI);
   plane(1.0, 0.35, canvasTexture(400, 140, (g, W, H) => { g.fillStyle = '#a4a29d'; g.fillRect(0, 0, W, H); g.fillStyle = '#34353a'; for (let y = 10; y < H - 6; y += 12) g.fillRect(8, y, W - 16, 6); }), -2.4, 2.6, 3.99, Math.PI, root, false);
   scene.add(new THREE.HemisphereLight(0x5aa0a4, 0x1a2224, 0.26));
   for (const x of [-2.2, 2.4]) { const dl = new THREE.PointLight(0xffd8b0, 11, 6, 1.6); dl.position.set(x, 2.85, 2.5); root.add(dl);   // gallery downlights: the floor was a black hole
     cyl(0.07, 0.07, 0.02, M.white, x, 2.99, 2.5, root, 20); cyl(0.05, 0.05, 0.005, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.5) }), x, 2.978, 2.5, root, 20); }
 
   // ---------------------------------------------------------------- 动画与数据
-  let lastWall = -1, scanOn = 0;
+  let scanOn = 0;
   const scanT = { v: 0 };
   function setScan(on) { gsap.to(scanT, { v: on ? 1 : 0, duration: 0.8 }); }
 
@@ -708,7 +555,7 @@ export function createLab(env) {
     g.fillText(b.demo ? 'DEMO BATCH' : (b.name ? `“${b.name}”` : 'YOUR BATCH'), W * 0.06, H * 0.48);
     g.font = `400 20px ${MONO}`; g.fillStyle = 'rgba(255,255,255,.75)';
     g.fillText(`BR-02 · ${b.demo ? 'DEMO' : b.no} · ${SPECIES[sp].id}`, W * 0.06, H * 0.85);
-    tx.needsUpdate = true;
+    weatherTexture(tx, 0.5, 0.09, { kind: 'laminate', amount: 0.9, seed: 15 });
   }
 
   function tick(t, dt, b, r) {
@@ -744,11 +591,7 @@ export function createLab(env) {
         b.pose.o.rotation.y = 0.12 * Math.exp(-((phase - 8.6) ** 2) / 1.1);
       } else b.pose.o.scale.set(1, 1 + k * 0.009, 1);
     }
-    if (t - lastWall > 0.5) {
-      lastWall = t;
-      drawDataWall(dataTex.userData.ctx, 1600, 900, t, b, r);
-      dataTex.needsUpdate = true;
-    }
+    monitor.tick(t, b, r);                                                 // the wall monitor animates on its own, 12 fps
   }
 
   const v3 = (x, y, z) => new THREE.Vector3(x, y, z);

@@ -27,12 +27,12 @@ function tex(path, srgb, rx, ry, rot = 0) {
 // manifest.json 记录每套贴图实际有哪几张（ambientCG 的有些没有 AO，贴花有透明度图）
 let MAN = { tex: {}, decal: {} };
 export async function loadManifest() { try { MAN = await (await fetch(BASE + 'manifest.json')).json(); } catch (e) { console.warn('manifest', e); } }
-export function pbr(name, w = 1, h = 1, { size = 1.5, color, roughness = 1, metalness = 0, normalScale = 1, envMapIntensity = 1, ao = true, rotate = 0, variant = '', ...rest } = {}) {
+export function pbr(name, w = 1, h = 1, { size = 1.5, color, roughness = 1, metalness = 0, normalScale = 1, envMapIntensity = 1, ao = true, rotate = 0, variant = '', diff = true, ...rest } = {}) {
   const rx = (rotate ? h : w) / size, ry = (rotate ? w : h) / size, p = `${BASE}tex/${name}/`;
   const has = MAN.tex[name] || { diff: 'diff.jpg', nor: 'nor.jpg', rough: 'rough.jpg', ao: 'ao.jpg' };
   const T = (k, srgb) => (has[k] ? tex(p + has[k], srgb, rx, ry, rotate) : null);
   const m = new THREE.MeshStandardMaterial({
-    map: T(has['diff' + variant] ? 'diff' + variant : 'diff', true), normalMap: T('nor', false), roughnessMap: T('rough', false),
+    map: diff ? T(has['diff' + variant] ? 'diff' + variant : 'diff', true) : null, normalMap: T('nor', false), roughnessMap: T('rough', false),
     roughness, metalness, envMapIntensity, ...rest,
   });
   if (has.metal && metalness > 0) m.metalnessMap = T('metal', false);

@@ -1356,6 +1356,10 @@ function updateHud(t, r) {
   setH('status', r.done ? r.status : `${r.status} · ready in about ${r.eta} days`);
   setH('density', sci(r.N));
   setH('via', `${r.viability.toFixed(1)}<small> %</small>`);
+  hud.querySelector('[data-h="vbar"]').style.width = r.viability.toFixed(1) + '%';
+  { const on = Math.round(Math.min(1, r.f) * 72); let cells = '';             // a 24 × 3 grid of wells: how full the dish is
+    for (let i = 0; i < 72; i++) cells += `<i${i < on ? ' class="on"' : ''}${i === on ? ' class="tip"' : ''}></i>`;
+    setH('cellmap', cells); }
   setH('grams', `Expected yield ${r.grams} g`);
   setH('env', [['Temp', r.temp.toFixed(1) + ' ℃'], ['pH', r.ph.toFixed(2)], ['Dissolved O₂', r.oxygen.toFixed(0) + ' %'],
     ['Glucose', r.glucose.toFixed(1) + ' g/L'], ['Lactate', r.lactate.toFixed(1) + ' g/L']]
@@ -1375,17 +1379,31 @@ function updateHud(t, r) {
   setH('upsell', up);
   hud.querySelector('[data-act="boost"]').disabled = b.boost > 1 || r.done;
 }
-function updateHudLines() {
+function updateHudLines(t = 0) {
+  // elbow leaders like an engineering drawing: hollow square on the part, a 45° run, then flat into the panel's corner with a solid node
   let html = '';
-  hud.querySelectorAll('.hbox[data-anchor]').forEach((el) => {
+  const W = innerWidth;
+  hud.querySelectorAll('.hbox[data-anchor]').forEach((el, i) => {
     const a = project(lab.anchor(el.dataset.anchor));
     const rc = el.getBoundingClientRect();
-    const left = el.parentElement.classList.contains('l');
-    const bx = left ? rc.right : rc.left, by = rc.top + 15;
-    const ex = bx + (left ? 34 : -34);
-    html += `<path d="M${a.x.toFixed(1)},${a.y.toFixed(1)} L${ex.toFixed(1)},${by.toFixed(1)} L${bx.toFixed(1)},${by.toFixed(1)}"/>`
-      + `<rect x="${(a.x - 3.5).toFixed(1)}" y="${(a.y - 3.5).toFixed(1)}" width="7" height="7"/><circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="2.5"/>`;
+    const left = el.parentElement.classList.contains('l'), s = left ? 1 : -1;
+    const bx = left ? rc.right : rc.left, by = rc.top + 14;
+    const dy = a.y - by, run = Math.max(28, Math.abs(a.x - bx) - Math.abs(dy));     // flat part first, then 45° down to the part
+    const kx = bx + s * Math.min(run, Math.abs(a.x - bx) * 0.6);
+    html += `<path d="M${bx.toFixed(1)},${by.toFixed(1)} L${kx.toFixed(1)},${by.toFixed(1)} L${a.x.toFixed(1)},${a.y.toFixed(1)}"/>`
+      + `<rect class="node" x="${(a.x - 4).toFixed(1)}" y="${(a.y - 4).toFixed(1)}" width="8" height="8"/>`
+      + `<path class="tick" d="M${(a.x - 9).toFixed(1)},${a.y.toFixed(1)} h3 M${(a.x + 6).toFixed(1)},${a.y.toFixed(1)} h3 M${a.x.toFixed(1)},${(a.y - 9).toFixed(1)} v3 M${a.x.toFixed(1)},${(a.y + 6).toFixed(1)} v3"/>`
+      + `<rect class="end" x="${(bx - (left ? 0 : 5)).toFixed(1)}" y="${(by - 2.5).toFixed(1)}" width="5" height="5"/>`
+      + `<text x="${(kx + s * 6).toFixed(1)}" y="${(by - 5).toFixed(1)}" text-anchor="${left ? 'start' : 'end'}">${pad(i + 1)} · ${(a.x / W).toFixed(3)}</text>`;
   });
+  // a slow reticle around the vessel: tick ring + a sweeping arc
+  const c = project(lab.anchor('center')), top = project(lab.anchor('lid')), r = Math.max(60, Math.abs(c.y - top.y) * 0.92);
+  html += `<g class="ret" transform="translate(${c.x.toFixed(1)},${c.y.toFixed(1)})">
+    <circle r="${r.toFixed(1)}" class="ring"/>
+    <circle r="${(r + 9).toFixed(1)}" class="ticks" style="stroke-dasharray:1 ${(Math.PI * 2 * (r + 9) / 120 - 1).toFixed(2)}"/>
+    <g transform="rotate(${((t * 14) % 360).toFixed(1)})"><path class="sweep" d="M${r.toFixed(1)},0 A${r},${r} 0 0 0 ${(r * Math.cos(-0.7)).toFixed(1)},${(r * Math.sin(-0.7)).toFixed(1)}"/></g>
+    <path class="tick" d="M${(-r - 16).toFixed(1)},0 h10 M${(r + 6).toFixed(1)},0 h10 M0,${(-r - 16).toFixed(1)} v10 M0,${(r + 6).toFixed(1)} v10"/>
+    <text x="${(r + 14).toFixed(1)}" y="-6" class="lbl">R ${(r / 100).toFixed(2)} · SCAN</text></g>`;
   hudLines.innerHTML = html;
 }
 hud.addEventListener('click', (e) => {
@@ -1661,7 +1679,7 @@ function watchFps() {
     FPS.before = 0;
     if (!gained) { FPS.locked = true; return setLevel(FPS.level - 1, now); }
   }
-  FPS.slow = fps < 30 ? FPS.slow + 1 : 0;
+  FPS.slow = fps < 42 ? FPS.slow + 1 : 0;                                   // step down well before it feels choppy
   if (FPS.slow >= 2 && FPS.level < LEVELS.length - 1) { FPS.slow = 0; FPS.before = fps; setLevel(FPS.level + 1, now); }
   else if (fps >= 52 && FPS.level > 0 && FPS.climbs < 3) { FPS.climbs++; setLevel(FPS.level - 1, now); }
 }
@@ -1702,6 +1720,7 @@ function setView(v) {
   const changed = state.view !== v;
   state.view = v;
   document.body.dataset.view = v;
+  { const cap = v === 'lab' ? 3.0e6 : 0; if (quality.maxPixels !== cap) { quality.maxPixels = cap; resize(); } }   // the lab is the heaviest place: draw it at about 1.4x of a 1080p screen, not at 5 megapixels
   if (changed) setMarquee(currentMarquee());
   updateBack();
 }
@@ -1895,7 +1914,7 @@ function loop() {
       el.style.display = p.behind ? 'none' : '';
     }
     if (callouts.length) updateCallouts();
-    if (state.focus === 'batch') { updateHud(t, R); updateHudLines(); }
+    if (state.focus === 'batch') { updateHud(t, R); updateHudLines(t); }
     if (post) post.render(t); else renderer.render(lab.scene, camera);
   }
 
