@@ -12,10 +12,12 @@ const SHAPES = {
 export const SPECIES_INDEX = { chicken: 0, beef: 1, pork: 2, fish: 3 };
 
 const geoCache = {};
-export function meatGeometry(kind) {
-  if (geoCache[kind]) return geoCache[kind];
+// seg: how finely it is tessellated. 128 (16k triangles) is for a piece seen up close; a few-centimetre piece in a jar needs ~24
+export function meatGeometry(kind, seg = 128) {
+  const key = kind + seg;
+  if (geoCache[key]) return geoCache[key];
   const s = SHAPES[kind];
-  const g = new THREE.SphereGeometry(1, 128, 64);
+  const g = new THREE.SphereGeometry(1, seg, seg / 2);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -30,7 +32,7 @@ export function meatGeometry(kind) {
       v.z * s.sz * wob * (1 - s.taper * t));
   }
   g.computeVertexNormals();
-  geoCache[kind] = g;
+  geoCache[key] = g;
   return g;
 }
 export const meatHeight = (kind) => SHAPES[kind].sy;
@@ -130,20 +132,37 @@ function texMeatMat(file) {
   return (texMeatMats[file] = m);
 }
 export function texturedMeat(i, seed = 1) {
-  const spec = TEX_MEAT[i], g = meatGeometry(spec.kind).clone();
+  const spec = TEX_MEAT[i];
+  const m = new THREE.Mesh(photoMeatGeometry(i, spec.kind, 128, seed), texMeatMat(spec.file));
+  m.userData.kind = spec.kind;
+  return m;
+}
+// which photo suits a species (and a batch's fat / shade / cut)
+export function photoIndex(species, o = {}) {
+  if (species === 'beef') return o.shade === 'deep' || o.fat === 'high' ? 1 : 0;
+  if (species === 'pork') return o.fat === 'low' ? 2 : 3;
+  if (species === 'chicken') return o.fat === 'high' ? 5 : 4;
+  return o.form === 'steak' ? 7 : 6;
+}
+export const photoMeatMaterial = (i) => texMeatMat(TEX_MEAT[i].file);
+const photoGeo = {};
+// a meat shape of `kind` with photo i projected onto its top; seg: tessellation (24 for a jar piece, 128 up close)
+//   wrap: also wrap the photo round the sides (for pieces seen side-on, in a jar); otherwise the top projection streaks down them
+export function photoMeatGeometry(i, kind = TEX_MEAT[i].kind, seg = 64, seed = 1, wrap = false) {
+  const key = [i, kind, seg, seed, wrap].join();
+  if (photoGeo[key]) return photoGeo[key];
+  const spec = TEX_MEAT[i], g = meatGeometry(kind, seg).clone();
   const P = g.attributes.position, N = g.attributes.normal, uv = new Float32Array(P.count * 2), col = new Float32Array(P.count * 3);
   let s = (seed * 9301 + 49297) % 233280; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
   const ox = r(), oz = r(), a = r() * Math.PI;                                   // 每块肉截取贴图的不同位置、不同方向
   const ca = Math.cos(a), sa = Math.sin(a);
   for (let k = 0; k < P.count; k++) {
-    const x = P.getX(k), z = P.getZ(k);
-    uv[k * 2] = (x * ca - z * sa) / spec.size + ox; uv[k * 2 + 1] = (x * sa + z * ca) / spec.size + oz;
-    const side = 1 - Math.abs(N.getY(k));                                         // 侧面（切面）暗一点、偏褐
-    col[k * 3] = 1 - side * 0.22; col[k * 3 + 1] = 1 - side * 0.3; col[k * 3 + 2] = 1 - side * 0.3;
+    const x = P.getX(k), z = P.getZ(k), side = 1 - Math.abs(N.getY(k));
+    if (wrap && side > 0.6) { uv[k * 2] = Math.atan2(z, x) * 0.13 / spec.size + ox; uv[k * 2 + 1] = P.getY(k) * 1.4 / spec.size + oz + 0.5; }   // round the edge, like the cut side of a slab
+    else { uv[k * 2] = (x * ca - z * sa) / spec.size + ox; uv[k * 2 + 1] = (x * sa + z * ca) / spec.size + oz; }                                         // 侧面（切面）暗一点、偏褐
+    const d = wrap ? 0.4 : 1; col[k * 3] = 1 - side * 0.22 * d; col[k * 3 + 1] = 1 - side * 0.3 * d; col[k * 3 + 2] = 1 - side * 0.3 * d;   // in a jar the sides are what you see: keep them the meat's colour
   }
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, texMeatMat(spec.file));
-  m.userData.kind = spec.kind;
-  return m;
+  return (photoGeo[key] = g);
 }

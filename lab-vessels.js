@@ -5,7 +5,7 @@
 //   都用旧了：液面上方一圈干掉的培养液往下挂、外壁的指纹、台面上洇开的印子、胶带手写标签。
 import * as THREE from 'three';
 import { canvasTexture } from './textures.js';
-import { meatGeometry, meatMaterial } from './meat.js';
+import { photoMeatGeometry, photoMeatMaterial } from './meat.js';   // real meat photos, not the procedural shader
 import { decal, decalMat } from './assets.js';
 import { tapeLabel, grimeMap } from './materials.js';
 
@@ -41,7 +41,7 @@ const tag = (lines, w, h, x, y, z, ry, p) => { const o = new THREE.Mesh(new THRE
 const lcd = (lines, color = '#b8ff6a', bg = '#071009') => canvasTexture(256, 150, (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.fillStyle = color; g.font = `500 34px ${MONO}`; lines.forEach((l, i) => g.fillText(l, 16, 48 + i * 48)); });
 
 // ------------------------------------------------------------------ BR-01 鸡：夹套填充床柱 + 蠕动泵
-export function columnVessel(parent, x, z, M, chickenMat) {
+export function columnVessel(parent, x, z, M) {
   const g = new THREE.Group(); g.position.set(x, 0.936, z); parent.add(g);
   box(0.18, 0.014, 0.24, M.frame, 0, 0.007, -0.03, g);
   cyl(0.0065, 0.0065, 0.74, M.steel, -0.06, 0.384, -0.11, g, 12);
@@ -59,14 +59,18 @@ export function columnVessel(parent, x, z, M, chickenMat) {
   const medium = cyl(0.058, 0.058, 0.44, new THREE.MeshPhysicalMaterial({ color: 0xf0c08a, roughness: 0.12, transparent: true, opacity: 0.42, depthWrite: false }), 0, 0.345, 0, g, 40); medium.renderOrder = 2;
   const perf = new THREE.MeshStandardMaterial({ color: 0xc7cbc6, metalness: 0.9, roughness: 0.4, alphaMap: perfAlpha(), alphaTest: 0.5, side: THREE.DoubleSide });
   sd = 31;
-  const geo = meatGeometry('chicken');
+  // 21 pieces of a few centimetres each: one instanced draw of a coarse mesh (each was its own 16k-triangle draw, twice a frame with the AO pass)
+  const pieces = new THREE.InstancedMesh(photoMeatGeometry(4, 'chicken', 24, 3, true), photoMeatMaterial(4), 21), m = new THREE.Object3D();
+  let n = 0;
   for (let i = 0; i < 6; i++) {
     const y = 0.15 + i * 0.072; cyl(0.057, 0.057, 0.0025, perf, 0, y, 0, g, 36);
     for (let k = 0; k < 3 + (i % 2); k++) {
-      const s = 0.028 + R() * 0.016, a = R() * 6.28, rr = R() * 0.03, m = new THREE.Mesh(geo, chickenMat);
-      m.scale.set(s, s * (1.6 + R()), s * (0.8 + R() * 0.4)); m.position.set(Math.cos(a) * rr, y + 0.0013 + 0.1 * m.scale.y * 0.9, Math.sin(a) * rr); m.rotation.y = R() * 6; g.add(m);
+      const s = 0.028 + R() * 0.016, a = R() * 6.28, rr = R() * 0.03;
+      m.scale.set(s, s * (1.6 + R()), s * (0.8 + R() * 0.4)); m.position.set(Math.cos(a) * rr, y + 0.0013 + 0.1 * m.scale.y * 0.9, Math.sin(a) * rr); m.rotation.y = R() * 6;
+      m.updateMatrix(); pieces.setMatrixAt(n++, m.matrix);
     }
   }
+  pieces.computeBoundingSphere(); g.add(pieces);
   const bubbles = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0032, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }), 18);
   bubbles.renderOrder = 2; g.add(bubbles);
   const bub = Array.from({ length: 18 }, () => ({ a: R() * 6.28, r: 0.01 + R() * 0.036, y: R(), v: 0.6 + R() }));
@@ -120,10 +124,9 @@ export function jacketVessel(parent, x, z, M) {
     cyl(0.0018, 0.0018, 0.27, M.steel, 0, 0.2, i * 0.04, g, 6).rotation.z = Math.PI / 2;
     cyl(0.0018, 0.0018, 0.27, M.steel, i * 0.04, 0.2, 0, g, 6).rotation.x = Math.PI / 2;
   }
-  const pork = meatMaterial('pork');
-  const u = pork.userData.uniforms; if (u) { u.uFat.value = 1; u.uColor.value = 0.6; }
-  const slab = new THREE.Mesh(meatGeometry('pork'), pork); slab.scale.set(0.36, 0.36 * 1.7, 0.36); slab.position.set(-0.01, 0.2 + 0.075 * 0.36 * 1.7 * 0.92, -0.01); slab.rotation.y = 0.35; g.add(slab);
-  const trim = new THREE.Mesh(meatGeometry('pork'), pork); trim.scale.set(0.15, 0.15 * 1.8, 0.13); trim.position.set(0.1, 0.2 + 0.075 * 0.15 * 1.8 * 0.9, 0.1); trim.rotation.y = -0.8; g.add(trim);
+  const pork = photoMeatMaterial(3);                                     // pork with clear fat seams
+  const slab = new THREE.Mesh(photoMeatGeometry(3, 'pork', 48, 5, true), pork); slab.scale.set(0.36, 0.36 * 1.7, 0.36); slab.position.set(-0.01, 0.2 + 0.075 * 0.36 * 1.7 * 0.92, -0.01); slab.rotation.y = 0.35; g.add(slab);
+  const trim = new THREE.Mesh(photoMeatGeometry(3, 'pork', 32, 9, true), pork); trim.scale.set(0.15, 0.15 * 1.8, 0.13); trim.position.set(0.1, 0.2 + 0.075 * 0.15 * 1.8 * 0.9, 0.1); trim.rotation.y = -0.8; g.add(trim);
   const ptfe = new THREE.MeshStandardMaterial({ color: 0xe6e2d8, roughness: 0.5, map: grimeMap(23) });
   cyl(0.2, 0.2, 0.028, ptfe, 0, 0.414, 0, g, 48);
   for (let k = 0; k < 4; k++) { const a = k * 1.57 + 0.4; cyl(0.011, 0.011, 0.03, M.steel, Math.cos(a) * 0.12, 0.443, Math.sin(a) * 0.12, g, 12); }

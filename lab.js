@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { deferImages } from './gfx.js';
 import { canvasTexture } from './textures.js';
-import { meatGeometry, meatMaterial, meatHeight, kindFor } from './meat.js';
+import { photoMeatGeometry, photoMeatMaterial, photoIndex, meatHeight, kindFor } from './meat.js';
 import { SPECIES, LAB_DEEP } from './data.js';
 import { pbr, model, decal, userDecal } from './assets.js';
 import { ITEM } from './dress.js';
@@ -130,7 +130,7 @@ const screenTex = (title, rows) => canvasTexture(512, 320, (g, W, H) => {
 // ------------------------------------------------------------------ 台式培养罐（你的批次）
 // 点云只取部分顶点，否则肉很小的时候会被绿点糊满
 const sampleCache = new WeakMap();
-function sampled(geo, step = 8) {
+function sampled(geo, step = 2) {   // the tissue mesh is 64 segments now (was 128): sample denser to keep the scan cloud as thick
   if (sampleCache.has(geo)) return sampleCache.get(geo);
   const src = geo.attributes.position.array, out = [];
   for (let i = 0; i < src.length / 3; i += step) out.push(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
@@ -139,8 +139,6 @@ function sampled(geo, step = 8) {
   sampleCache.set(geo, g);
   return g;
 }
-const meatMats = {};
-const matFor = (sp) => (meatMats[sp] ||= meatMaterial(sp));
 
 function vessel(species, frac, parent, label) {
   const g = new THREE.Group();
@@ -160,7 +158,7 @@ function vessel(species, frac, parent, label) {
   surface.rotation.x = -Math.PI / 2; surface.position.y = 0.38; surface.renderOrder = 2;
   g.add(surface);
   cyl(0.11, 0.11, 0.012, M.scaffold, 0, 0.115, 0, g, 40);
-  const tissue = new THREE.Mesh(meatGeometry(kindFor(species, 'fillet')), matFor(species));
+  const tissue = new THREE.Mesh(photoMeatGeometry(photoIndex(species), kindFor(species, 'fillet'), 64, 1, true), photoMeatMaterial(photoIndex(species)));   // a real meat photo on the shape
   tissue.position.y = 0.122;
   g.add(tissue);
   // 数据化扫描层：点云 + 扫描环（只在聚焦时出现）
@@ -258,7 +256,7 @@ export function createLab(env) {
   const brandArt = (g, W, H) => g.drawImage(labIdentity.image, 0, 0, W, H);
   box(0.04, 0.8, 1.56, M.steel, 4.976, 2.33, 0.12, root);
   plane(1.5, 0.75, signMaterial(1.5, 0.75, brandArt, { kind: 'metal', amount: 0.9, seed: 31, holes: [[0.015, 0.03], [0.985, 0.03], [0.015, 0.97], [0.985, 0.97]] }), 4.954, 2.33, 0.12, -Math.PI / 2, root);
-  plane(1.26, 0.63, signMaterial(1.26, 0.63, brandArt, { kind: 'metal', amount: 1, seed: 47, holes: [[0.015, 0.03], [0.985, 0.03], [0.015, 0.97], [0.985, 0.97]] }), -1.55, 2.1, 3.981, Math.PI, root);
+  plane(1.26, 0.63, Object.assign(signMaterial(1.26, 0.63, brandArt, { kind: 'metal', amount: 1, seed: 47, holes: [[0.015, 0.03], [0.985, 0.03], [0.015, 0.97], [0.985, 0.97]] }), { roughness: 0.72 }), -1.55, 2.1, 3.981, Math.PI, root);   // 哑一点：筒灯斜着打过来不反出一块亮斑
   noPhotoSticker(root, -3.15, 2.5, -0.985, 0, 2);
   noPhotoSticker(root, 4.75, 2.5, -0.985, 0, 5);
 
@@ -276,7 +274,7 @@ export function createLab(env) {
   box(4.5, 0.92, 0.62, wallMat(4.5, 0.92, { dado: 0, size: 0.1, ppm: 120 }), 2.4, 0.46, FZ, root);
   { const tt = new THREE.Mesh(new THREE.PlaneGeometry(4.54, 0.68), tileTop(4.54, 0.68)); tt.rotation.x = -Math.PI / 2; tt.position.set(2.4, 0.935, FZ); root.add(tt); }
   box(4.54, 0.04, 0.04, M.frame, 2.4, 0.915, FZ + 0.33, root);
-  const vesL = columnVessel(root, 0.5, FZ, M, matFor('chicken'));
+  const vesL = columnVessel(root, 0.5, FZ, M);
   const vesC = vessel('beef', 0.3, root, ['BR-02 sample', '11/08  P37']); vesC.group.position.set(1.35, 0.936, FZ);
   benchStain(root, 1.37, 0.9362, FZ + 0.03, 0.55, 0.7);
   const vesR = jacketVessel(root, 2.15, FZ, M);
@@ -316,7 +314,6 @@ export function createLab(env) {
 
   // 右墙：品牌展板、参观须知（指上去有反应）、宣传册架；提问终端（屏幕就是界面）
   const signs = createSigns(root);
-  for (const x of [-2.6, 1.0]) { const l = new THREE.PointLight(0xffcf9a, 2.2, 5.5, 1.8); l.position.set(x, 2.75, 2.2); root.add(l); }   // 参观廊顶上的灯条：只给地面留一点暖色，不把整条廊照亮
   for (const [from, to, i, ang] of [[[3.55, 2.95, 0.95], [3.9, 1.0, 0.35], 7, 0.42], [[4.35, 2.95, 2.7], [4.99, 1.45, 3.05], 5, 0.36], [[4.3, 2.95, 1.0], [4.99, 1.9, 1.1], 6, 0.75]]) {   // 右墙这一段：终端、须知、展板头顶各一盏暖色射灯
     const l = new THREE.SpotLight(0xffc48a, i, 4.5, ang, 0.55, 1.6); l.position.set(...from); l.target.position.set(...to); root.add(l, l.target);
     const d = new THREE.Vector3(...to).sub(new THREE.Vector3(...from));
@@ -527,7 +524,8 @@ export function createLab(env) {
   fireSign(root, 4.55, 1.32, 3.988, Math.PI);
   plane(1.0, 0.35, canvasTexture(400, 140, (g, W, H) => { g.fillStyle = '#a4a29d'; g.fillRect(0, 0, W, H); g.fillStyle = '#34353a'; for (let y = 10; y < H - 6; y += 12) g.fillRect(8, y, W - 16, 6); }), -2.4, 2.6, 3.99, Math.PI, root, false);
   scene.add(new THREE.HemisphereLight(0x5aa0a4, 0x1a2224, 0.26));
-  for (const x of [-2.2, 2.4]) { const dl = new THREE.PointLight(0xffd8b0, 11, 6, 1.6); dl.position.set(x, 2.85, 2.5); root.add(dl);   // gallery downlights: the floor was a black hole
+  // 参观廊的两盏筒灯：朝下的射灯，只照地面和墙的下半截。原来是贴着天花板的点光源（外加两盏补光），把天花板和墙顶照出一团看不见灯的黄光，还多算两盏灯
+  for (const x of [-2.2, 2.4]) { const dl = new THREE.SpotLight(0xffd8b0, 13, 6.5, 1.12, 0.75, 1.6); dl.position.set(x, 2.96, 2.5); dl.target.position.set(x, 0, 2.5); root.add(dl, dl.target);
     cyl(0.07, 0.07, 0.02, M.white, x, 2.99, 2.5, root, 20); cyl(0.05, 0.05, 0.005, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.5) }), x, 2.978, 2.5, root, 20); }
 
   // ---------------------------------------------------------------- 动画与数据
@@ -538,16 +536,10 @@ export function createLab(env) {
   function setBatch(b, opts) {
     const sp = b.species;
     vesC.species = sp;
-    vesC.tissue.material = matFor(sp);
-    vesC.tissue.geometry = meatGeometry(kindFor(sp, opts?.form || 'fillet'));
+    const pi = photoIndex(sp, opts || {});                                   // fat / shade / cut pick which photo the piece wears
+    vesC.tissue.material = photoMeatMaterial(pi);
+    vesC.tissue.geometry = photoMeatGeometry(pi, kindFor(sp, opts?.form || 'fillet'), 64, 1, true);
     vesC.pts.geometry = sampled(vesC.tissue.geometry);
-    if (opts) {
-      const u = vesC.tissue.material.userData.uniforms;
-      u.uFat.value = { low: 0, mid: 0.5, high: 1 }[opts.fat] ?? 0.5;
-      u.uFirm.value = opts.firm === 'firm' ? 1 : 0;
-      u.uColor.value = opts.shade === 'deep' ? 0.85 : 0.25;
-      u.uSteak.value = opts.form === 'steak' ? 1 : 0;
-    }
     const tx = (myPlate.userData.face || myPlate.material).map;
     const g = tx.userData.ctx, W = 400, H = 72;
     g.fillStyle = '#b3262d'; g.fillRect(0, 0, W, H);
