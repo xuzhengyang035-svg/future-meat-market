@@ -13,10 +13,10 @@ const SLOT = 0.6, STEPS = { tile: [0, 1, 2, 3, 4, 5, 6, 7], concrete: [8, 9, 10]
 const ROOMS = {
   street:    { verb: [0.6, 0.06], rain: { out: [1.0, 18000], window: 0, roof: 0 }, hum: {} },
   // indoors the rain is mostly overhead: the roof layer, darker the more floors/ceiling there are above you
-  room:      { verb: [1.1, 0.16], rain: { out: [0.45, 1200], window: 0.30, roof: [0.85, 2600] }, hum: { fridge: 0.9 } },
-  office:    { verb: [0.45, 0.10], rain: { out: [0.35, 900], window: 0.35, roof: [0.95, 2200] }, hum: { tube: 0.8 } },
-  warehouse: { verb: [2.4, 0.30], rain: { out: [0.35, 800], window: 0, roof: [1.6, 12000] }, hum: { plant: 1 } },
-  lab:       { verb: [1.5, 0.20], rain: { out: [0.30, 700], window: 0, roof: [0.75, 1700] }, hum: { lab: 1 } },
+  room:      { verb: [1.1, 0.16], rain: { out: [0.11, 1050], window: [0.08, 2500], roof: [0.22, 1850] }, hum: { fridge: 0.9 } },
+  office:    { verb: [0.45, 0.10], rain: { out: [0.085, 850], window: [0.075, 2100], roof: [0.22, 1650] }, hum: { tube: 0.8 } },
+  warehouse: { verb: [2.4, 0.30], rain: { out: [0.09, 800], window: 0, roof: [0.39, 3700] }, hum: { plant: 1 } },
+  lab:       { verb: [1.5, 0.20], rain: { out: [0.075, 700], window: 0, roof: [0.17, 1450] }, hum: { lab: 1 } },
 };
 
 let ctx = null, master, dry, verbIn, verbs = [], verbOn = 0, buf = {}, loaded = null, room = null, muted = false, lastStep = {};
