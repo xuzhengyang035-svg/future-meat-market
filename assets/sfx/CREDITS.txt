@@ -12,6 +12,5 @@ door_metal.mp3   https://freesound.org/s/880543/  (MalikArsYasakani)
 fridge_*.mp3     https://freesound.org/s/218334/  (SpliceSound)
 pack.mp3         https://freesound.org/s/829366/  (MeanRaccoon)
 page.mp3         https://freesound.org/s/177867/  (mmaruska)
-curtain.mp3      https://freesound.org/s/876104/  (Mihacappy)
 
-Machine hum, tube buzz, terminal ticks and the ear-tag clack are synthesised in sound.js.
+Machine hum, tube buzz, terminal ticks, the ear-tag clack and the lab curtain (cloth, rings on the rod) are synthesised in sound.js.

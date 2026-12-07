@@ -4,7 +4,7 @@
 // Nothing plays until the visitor has clicked or pressed a key (browsers require a gesture); the speaker button mutes.
 
 const BASE = new URL('./assets/sfx/', import.meta.url).href;
-const FILES = ['steps', 'door_shop', 'door_metal', 'fridge_open', 'fridge_close', 'pack', 'page', 'curtain', 'rain_out', 'rain_window', 'rain_roof'];
+const FILES = ['steps', 'door_shop', 'door_metal', 'fridge_open', 'fridge_close', 'pack', 'page', 'rain_out', 'rain_window', 'rain_roof'];
 // steps.mp3 holds one footstep every 0.6 s; these are the slots for each floor
 const SLOT = 0.6, STEPS = { tile: [0, 1, 2, 3, 4, 5, 6, 7], concrete: [8, 9, 10], street: [11, 12, 13, 14, 15, 16, 17, 18], splash: [19, 20, 21, 22, 23, 24] };
 
@@ -90,6 +90,7 @@ export function setRoom(name) {
   if (name === room) return;
   room = name;
   if (!ctx) return;
+  if (drape && name !== 'lab') { for (const g of [drape.clothG, drape.rodG, drape.wob]) g.gain.setTargetAtTime(0, ctx.currentTime, 0.05); drape.last = null; }
   loadAll();
   const R = ROOMS[name], t = ctx.currentTime, T = 0.6;
   // reverb: load the new tail into the idle convolver and crossfade
@@ -144,7 +145,58 @@ export const fridgeOpen = () => play('fridge_open', { gain: 0.8 });
 export const fridgeClose = () => play('fridge_close', { gain: 0.8 });
 export const pack = () => play('pack', { gain: 0.9, rate: 0.95 + Math.random() * 0.1 });
 export const page = () => play('page', { gain: 1, rate: 0.92 + Math.random() * 0.16 });
-export const curtain = (seconds = 2) => play('curtain', { gain: 0.9, rate: Math.max(0.6, Math.min(1.1, 2.07 / seconds * 1.6)) });
+
+// --- the lab's big curtain, heard from its own motion: main.js passes how open it is every frame, so the sound starts
+// the moment the cloth visibly starts moving, swells as it speeds up and dies as it eases to a stop.
+// Three layers: heavy cloth brushing (dark noise, brighter the faster), steel rings sliding on the steel rod (a thin
+// high scrape) and each ring knocking the next as they bunch (one tiny metallic tick per ring that goes by).
+let drape = null;
+const RINGS = 66, TOP_SPEED = 0.37;                    // rings on both halves; fastest the tween moves (open per second)
+function curtainNodes() {
+  const white = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), d = white.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const loop = (b, rate = 1) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random() * 2); return s; };
+  // cloth: brown noise, band-passed low; a slow wobble on its level = folds catching and letting go
+  const cloth = ctx.createBiquadFilter(); cloth.type = 'bandpass'; cloth.frequency.value = 420; cloth.Q.value = 0.55;
+  const clothG = ctx.createGain(); clothG.gain.value = 0;
+  loop(noiseBuffer(3)).connect(cloth).connect(clothG);
+  const wob = ctx.createGain(); wob.gain.value = 0; loop(noiseBuffer(3), 0.035).connect(wob).connect(clothG.gain);
+  // rod: rings dragging along it, a narrow metallic hiss
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2200;
+  const ring = ctx.createBiquadFilter(); ring.type = 'peaking'; ring.frequency.value = 3900; ring.Q.value = 6; ring.gain.value = 9;
+  const rodG = ctx.createGain(); rodG.gain.value = 0;
+  loop(white).connect(hp).connect(ring).connect(rodG);
+  const out = ctx.createGain(); out.gain.value = 1;
+  clothG.connect(out); rodG.connect(out); out.connect(dry);
+  const v = ctx.createGain(); v.gain.value = 0.5; out.connect(v).connect(verbIn);
+  return { white, cloth, clothG, wob, rodG, out, last: null, moving: 0, ticks: 0 };
+}
+function ringTick(at, loud) {                          // one steel ring knocking another: a few ms of noise through a sharp resonance
+  const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  s.buffer = drape.white; f.type = 'bandpass'; f.frequency.value = 2600 + Math.random() * 2600; f.Q.value = 14 + Math.random() * 10;
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(loud, at + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.05 + Math.random() * 0.04);
+  s.connect(f).connect(g).connect(drape.out); s.start(at, Math.random() * 2.5, 0.12);
+}
+export function curtainMove(open, dt) {
+  if (!ctx || !loaded || muted || room !== 'lab') return;
+  drape ??= curtainNodes();
+  const t = ctx.currentTime;
+  if (drape.last === null || dt <= 0) { drape.last = open; return; }
+  const v = Math.min(1, Math.abs(open - drape.last) / dt / TOP_SPEED), was = drape.moving;
+  const k = 0.035;
+  drape.clothG.gain.setTargetAtTime(0.5 * Math.pow(v, 0.8), t, k);
+  drape.wob.gain.setTargetAtTime(0.35 * v, t, k);
+  drape.cloth.frequency.setTargetAtTime(320 + 520 * v, t, k);
+  drape.rodG.gain.setTargetAtTime(0.018 * Math.pow(v, 1.3), t, k);
+  // a tick for every ring that slides past (the count follows how far the cloth has actually moved)
+  drape.ticks += Math.abs(open - drape.last) * RINGS;
+  let n = 0;
+  while (drape.ticks >= 1 && n < 6) { drape.ticks -= 1; n++; ringTick(t + Math.random() * dt, (0.025 + Math.random() * 0.035) * (0.4 + 0.6 * v)); }
+  drape.moving = v > 0.02 ? 1 : 0;
+  // it came to rest against the end: the gathered rings knock together once more
+  if (was && !drape.moving && (open > 0.98 || open < 0.02)) for (let i = 0; i < 4; i++) ringTick(t + 0.02 + i * (0.025 + Math.random() * 0.03), 0.05 - i * 0.01);
+  drape.last = open;
+}
 
 // --- synthesised small sounds
 function blip(freq, len, { type = 'sine', gain = 0.12, to, q } = {}) {
@@ -169,7 +221,7 @@ export const tag = () => { blip(1900, 0.05, { type: 'triangle', gain: 0.07 }); s
 export const lift = () => swish(0.32, 500, 1800, 0.18);     // picking a paper or pad up
 export const lower = () => swish(0.28, 1600, 500, 0.12);
 
-window.__sfx = { get ctx() { return ctx; }, get room() { return room; }, get loaded() { return Object.keys(buf); } };   // for debugging
+window.__sfx = { get ctx() { return ctx; }, get room() { return room; }, get curtain() { return drape; }, get loaded() { return Object.keys(buf); } };   // for debugging
 
 // ------------------------------------------------------------------ the speaker button
 export function initSound() {

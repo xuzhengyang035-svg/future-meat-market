@@ -1541,7 +1541,7 @@ function focusLab(sub) {
   if (labChoice) labChoice.classList.remove('on');
   labChosen = true;
   const drawn = sub === 'ward' || sub === 'hall' || LAB_WARD.has(sub);
-  if (drawn !== curtainOpen) { curtainOpen = drawn; SFX.curtain(4.2); }
+  curtainOpen = drawn;
   lab.setCurtain(drawn);
   hideTutorial();
   closeLabUI();
@@ -1925,6 +1925,7 @@ function loop() {
     NAV.lab.tick(dt);
     if (FC.on && FC.view === 'lab') fcStep(); else stepLook(labLook, LAB_EYE, dt);
     lab.tick(t, dt, state.batch, R);
+    SFX.curtainMove(lab.curtain.open, dt);                                  // the curtain is heard exactly while it is seen moving
     NAV.lab.update(t);
     updateLabControls();
     placeHotspots(labEls);
