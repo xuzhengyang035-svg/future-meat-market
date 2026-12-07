@@ -419,14 +419,22 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
   // a ray straight down, so low steps and stairs (up to 0.3 m) are climbed and benches or tables are not.
   const held = new Set(), vel = new THREE.Vector2(), MOVE = { KeyW: [0, 1], ArrowUp: [0, 1], KeyS: [0, -1], ArrowDown: [0, -1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
   const R = 0.35, STEP = 0.22, near = [], floors = [], props = [], hray = new THREE.Raycaster(), dray = new THREE.Raycaster(), o = new THREE.Vector3(), dv = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  const posts = [];
   let solids = null, nearAt = new THREE.Vector3(1e9, 0, 0), floorY = null, hint = null, moved = false;
   hray.firstHitOnly = dray.firstHitOnly = true;
   function collectSolids() {
     const root = world?.(); if (!root) return null;
     const list = [], box = new THREE.Box3();
     root.updateMatrixWorld(true);
+    posts.length = 0;
     root.traverse((m) => {
+      if (m.userData.post) {                                                         // small round things (stools): a few circles you slide round, not ray targets that snag
+        const { r, pts } = m.userData.post;
+        for (const p of pts) { const w = o.set(...p).applyMatrix4(m.matrixWorld); posts.push({ x: w.x, z: w.z, r }); }
+        return;
+      }
       if (!m.isMesh || m.userData.nav || m.userData.noCollide) return;
+      for (let p = m.parent; p; p = p.parent) if (p.userData.post) return;
       for (let p = m; p; p = p.parent) if (!p.visible) return;
       const mt = Array.isArray(m.material) ? m.material[0] : m.material;
       if (mt && mt.transparent && !mt.depthWrite && !mt.isMeshPhysicalMaterial) return;        // haze, light shafts, decals
@@ -515,6 +523,10 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
       } else { qx += mx; qz += mz; }
       const inProp = (x, z) => props.some((b) => x > b.min.x - R * 0.6 && x < b.max.x + R * 0.6 && z > b.min.z - R * 0.6 && z < b.max.z + R * 0.6 && !(P.x > b.min.x - R * 0.6 && P.x < b.max.x + R * 0.6 && P.z > b.min.z - R * 0.6 && P.z < b.max.z + R * 0.6));
       if (inProp(qx, qz)) { if (!inProp(qx, P.z)) qz = P.z; else if (!inProp(P.x, qz)) qx = P.x; else { qx = P.x; qz = P.z; } }
+      for (const c of posts) {                                                      // round stools: step out to the rim, so you glide past instead of sticking
+        const dx = qx - c.x, dz = qz - c.z, dd = Math.hypot(dx, dz), need = c.r + R * 0.75;
+        if (dd < need) { const k = dd > 1e-4 ? need / dd : 0; qx = c.x + (dd > 1e-4 ? dx : P.x - c.x || 1e-3) * (k || 1); qz = c.z + (dd > 1e-4 ? dz : P.z - c.z) * (k || 1); }
+      }
       if (near.length) [qx, qz] = pushOut(qx, qz, base);                            // already brushing something: ease back out of it
       if (outOfBounds(P.x, P.z, qx, P.z)) qx = P.x;
       if (outOfBounds(P.x, P.z, qx, qz)) qz = P.z;

@@ -21,6 +21,7 @@ import { pbr, model, decal, userDecal, userTex, userMat } from './assets.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { pencil } from './notepad.js';
 import { glassOn } from './lab-signs.js';
+import { signMaterial } from './lab-wear.js';
 import { drawPorkWordmark, porkBrandTexture } from './pork-brand.js';
 import { addSheets } from './newsprint.js';
 import { glassDoors, doorLamp, depthWindow } from './doors.js';
@@ -371,6 +372,7 @@ export function createRoom(env) {
       const under = new THREE.Mesh(new THREE.CircleGeometry(0.12, 24), M.ink); under.rotation.x = Math.PI / 2; under.position.y = 0.0005; s.add(under);
       const plate = new THREE.Mesh(new THREE.CircleGeometry(0.175, 32), M.ink); plate.rotation.x = Math.PI / 2; plate.position.y = 0.667; s.add(plate);
       for (let k = 0; k < 4; k++) cyl(0.008, 0.008, 0.006, chrome, Math.cos(k * Math.PI / 2 + 0.78) * 0.09, 0.664, Math.sin(k * Math.PI / 2 + 0.78) * 0.09, s, 8); }
+    s.userData.post = { r: SR, pts: [[0, 0.4, 0]] };                                // walking: one circle round the upright stool (see nav.js)
     return s;
   };
   for (const x of [-0.4, 2.15]) { stool(counter).position.set(x, 0, FZ + 0.45); blob(x, FZ + 0.45, 0.55); }
@@ -379,13 +381,14 @@ export function createRoom(env) {
   //   这时坐垫碰到面板的高度是 0.72 m（面板 0.13–0.97 m 之间），立柱离脚踏杆还有 20 cm，不会碰到。
   { const d = 0.26, th = Math.asin(d / 0.765);
     const pv = new THREE.Group(); pv.position.set(0.47, 0, FZ + d); pv.rotation.set(-th, 0.0, 0); counter.add(pv);
-    const s = stool(pv); s.position.z = SR; s.rotation.y = 0.7;                           // 绕自己的轴转一点（圆的，看不出来，但坐垫的纹理会转）
+    const s = stool(pv); s.position.z = SR; s.rotation.y = 0.7; s.userData.post = { r: SR + 0.03, pts: [[0, 0.25, 0]] };                           // 绕自己的轴转一点（圆的，看不出来，但坐垫的纹理会转）
     blob(0.47, FZ + d + 0.08, 0.5, 0.7); }
   // 倒下的一把：躺在地上，底座边缘和坐垫边缘同时着地，所以立柱轴线离地正好 0.19 m；
   //   倒下后滚向吧台，直到两头的圆边都顶住脚踏杆（杆心 y 0.21、离面板 0.13 m、半径 1.6 cm）：
   //   圆心到杆心的距离 = 0.19 + 0.016 → 轴线离面板 0.13 + √(0.206² − 0.02²) ≈ 0.335 m。
   { const zc = FZ + 0.13 + Math.sqrt(0.206 ** 2 - 0.02 ** 2), x0 = 0.92;
     const s = stool(counter); s.position.set(x0, SR, zc); s.rotation.set(0.9, 0, -Math.PI / 2);   // 轴线沿 +x，绕轴滚过的角度随意
+    s.userData.post = { r: SR, pts: [[0, 0.12, 0], [0, 0.39, 0], [0, 0.66, 0]] };    // lying down: three circles along it
     blob(x0 + SH / 2, zc, SH + 0.25, 0.45); }
   blob(1.2, -2.4, 5.0, 1.6);
 
@@ -1049,33 +1052,105 @@ export function createRoom(env) {
 
   // ================================================================ 右墙：加工间入口（PVC 门帘）、灯箱海报、仓库门
   const hall = new THREE.Group(); hall.position.set(5.1, 0, -0.3); room.add(hall);
-  // 门洞后面是一段 2.4 m 的短走廊：白色地铁砖墙、旧地砖、顶上两盏灯管（一盏坏了），尽头一扇带圆窗的钢门，窗里透出加工间的冷光
-  { const wallT = pbr('Tiles036', 2.4, 2.5, { size: 1.0, roughness: 0.4, color: 0xd8d8d0 });
-    const fl = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 1.6), pbr('worn_tile_floor', 2.4, 1.6, { size: 1.2, roughness: 0.5, color: 0xa8a8a0 })); fl.rotation.x = -Math.PI / 2; fl.position.set(1.2, 0.002, 0); hall.add(fl);
-    box(2.4, 2.5, 0.05, wallT, 1.2, 1.25, -0.82, hall); box(2.4, 2.5, 0.05, wallT, 1.2, 1.25, 0.82, hall);
-    box(2.4, 0.05, 1.6, pbr('damaged_plaster', 2.4, 1.6, { size: 1.5, color: 0x9a9a92 }), 1.2, 2.52, 0, hall);
-    box(0.05, 2.5, 1.6, wallT, 2.42, 1.25, 0, hall);
-    const sd = new THREE.Group(); sd.position.set(2.39, 0, 0); sd.rotation.y = -Math.PI / 2; hall.add(sd);   // 尽头的钢门
-    box(0.96, 2.1, 0.05, steelMat(1), 0, 1.05, 0, sd); box(1.04, 2.16, 0.03, new THREE.MeshStandardMaterial({ color: 0x3a3c3a, metalness: 0.6, roughness: 0.5 }), 0, 1.08, -0.02, sd);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.02, 10, 32), M.steel); ring.position.set(0, 1.5, 0.03); sd.add(ring);
-    const port = new THREE.Mesh(new THREE.CircleGeometry(0.16, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 1.0, 0.95) })); port.position.set(0, 1.5, 0.028); sd.add(port);   // 圆窗里加工间的冷光
-    box(0.04, 0.3, 0.05, M.steel, 0.38, 1.05, 0.05, sd); box(0.3, 0.06, 0.005, M.ink, 0, 0.3, 0.027, sd);
-    slab(plane(0.44, 0.16, sign([['WORKSHOP', 34, '#f3eee6', 0.5, 700], ['authorised staff only', 18, 'rgba(243,238,230,.75)', 0.85, 500]], 440, 160, { bg: '#2a6a4a' }), 0, 1.92, 0.028, 0, sd), { depth: 0.004 });
-    decal('Sign023', sd, { pos: [0.3, 1.5, 0.029], w: 0.16, h: 0.16, roughness: 0.6 });
-    decal('SurfaceImperfections017', hall, { pos: [1.2, 0.004, 0], rot: [-Math.PI / 2, 0, 0], w: 2.4, h: 1.5, color: 0x2e2a24, opacity: 0.5 });   // 走廊地上被推车压出来的脏道
-    for (const [x, dead] of [[0.7, false], [1.8, true]]) { box(0.7, 0.04, 0.12, M.fixture, x, 2.47, 0, hall); box(0.62, 0.02, 0.05, dead ? M.deadTube : M.tube, x, 2.445, 0, hall); }   // 顶上两盏灯管，里面那盏坏了
-    const pl = new THREE.PointLight(0xd8f0e8, 1.2, 3, 2); pl.position.set(1.8, 2.2, 0); hall.add(pl); }
-  // 门洞：不锈钢包边门框 + 和大门一样的透明软门帘（下半截被推车蹭得发黄）
+  // 门洞后面是一段 2.4 m 的短走廊，按食品加工厂后场的样子：下半截白色长条瓷砖（1.3 m 高、顶上一道收边条），上半截刷白的墙漆，
+  //   墙上一道齐胯高的 PVC 防撞护墙板（推车天天蹭），地上是红色防滑地砖 + 两边弧形踢脚、中间一个不锈钢地漏，顶上是矿棉板吊顶和两盏灯管（一盏坏了），
+  //   尽头一扇喷涂钢门：圆形观察窗、闭门器、下半截不锈钢踢脚板、推板；门上的牌子是印刷 PVC 安全标志，有螺丝、掉漆、手摸过的油
+  { const L = 2.4, Wd = 1.64, HT2 = 2.5, TILE = 1.3;
+    const tiles = pbr('long_white_tiles', L, TILE, { size: 0.9, roughness: 0.35, color: 0xe6e4dc });
+    const paint = pbr('painted_plaster_wall', L, HT2 - TILE, { size: 1.6, roughness: 0.85, color: 0xcfcbc0 });
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), pbr('anti_skid_tiles', L, Wd, { size: 0.9, roughness: 0.75, color: 0xb08070 })); fl.rotation.x = -Math.PI / 2; fl.position.set(L / 2, 0.002, 0); hall.add(fl);
+    for (const s of [-1, 1]) {
+      const z = s * (Wd / 2 + 0.025);
+      box(L, TILE, 0.05, tiles, L / 2, TILE / 2, z, hall);
+      box(L, HT2 - TILE, 0.05, paint, L / 2, TILE + (HT2 - TILE) / 2, z, hall);
+      box(L, 0.022, 0.016, new THREE.MeshStandardMaterial({ color: 0xd9d4c6, roughness: 0.4 }), L / 2, TILE, z - s * 0.03, hall);              // 瓷砖顶上的收边条
+      box(L, 0.1, 0.02, new THREE.MeshStandardMaterial({ color: 0x5a4a44, roughness: 0.6 }), L / 2, 0.05, z - s * 0.034, hall);                // 弧形踢脚（地砖翻上墙）
+      // 防撞护墙板：两头和中间的支架，板面被推车蹭出黑道
+      box(L - 0.2, 0.13, 0.03, pbr('Plastic010', L - 0.2, 0.13, { size: 0.5, roughness: 0.5, color: 0xd8d6cc }), L / 2, 0.92, z - s * 0.06, hall);
+      for (const x of [0.15, L / 2, L - 0.15]) box(0.04, 0.08, 0.04, M.steel, x, 0.92, z - s * 0.04, hall);
+      decal('SurfaceImperfections017', hall, { pos: [L / 2, 0.9, z - s * 0.0755], rot: [0, s > 0 ? Math.PI : 0, 0], w: L - 0.3, h: 0.1, color: 0x26221c, opacity: 0.55 });
+    }
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(L, Wd), pbr('OfficeCeiling003', L, Wd, { size: 1.2, roughness: 0.9, color: 0xb4b2a8 })); ceil.rotation.x = Math.PI / 2; ceil.position.set(L / 2, HT2, 0); hall.add(ceil);
+    // 尽头那面墙：一样的瓷砖 + 墙漆
+    box(0.05, TILE, Wd, tiles, L + 0.025, TILE / 2, 0, hall); box(0.05, HT2 - TILE, Wd, paint, L + 0.025, TILE + (HT2 - TILE) / 2, 0, hall);
+    // 地漏
+    const drain = new THREE.Group(); drain.position.set(1.25, 0.004, 0.1); hall.add(drain);
+    box(0.2, 0.004, 0.2, M.steel, 0, 0, 0, drain);
+    for (let i = 0; i < 7; i++) box(0.16, 0.006, 0.008, M.ink, 0, 0.001, -0.075 + i * 0.025, drain);
+    decal('SurfaceImperfections017', hall, { pos: [L / 2, 0.004, 0], rot: [-Math.PI / 2, 0, 0], w: L, h: 1.4, color: 0x2e2a24, opacity: 0.5 });   // 推车压出来的脏道
+    for (const [x, dead] of [[0.7, false], [1.8, true]]) { box(1.22, 0.05, 0.11, M.fixture, x, HT2 - 0.03, 0, hall); box(1.16, 0.026, 0.026, dead ? M.deadTube : M.tube, x, HT2 - 0.065, 0, hall); }   // 两盏灯管，里面那盏坏了
+    const pl = new THREE.PointLight(0xd8f0e8, 1.2, 3, 2); pl.position.set(0.7, 2.2, 0); hall.add(pl);
+
+    // 尽头的钢门
+    const sd = new THREE.Group(); sd.position.set(L - 0.01, 0, 0); sd.rotation.y = -Math.PI / 2; hall.add(sd);
+    const doorPaint = pbr('PaintedMetal004', 0.96, 2.1, { size: 0.9, roughness: 0.5, metalness: 0.15, color: 0x8c948f, diff: false, ao: false });
+    box(1.1, 2.2, 0.06, pbr('PaintedMetal012', 1.1, 2.2, { size: 0.9, roughness: 0.5, color: 0x3c4240 }), 0, 1.1, -0.01, sd);     // 门框
+    box(0.96, 2.1, 0.05, doorPaint, 0, 1.05, 0.01, sd);
+    decal('SurfaceImperfections017', sd, { pos: [0, 0.75, 0.0362], w: 0.94, h: 1.4, color: 0x2a2620, opacity: 0.4 });                                 // 推车和鞋蹭的灰、手推的地方发乌
+    box(0.94, 0.3, 0.004, steelMat(1), 0, 0.17, 0.037, sd);                                                                       // 踢脚板
+    box(0.1, 0.32, 0.004, steelMat(2), 0.34, 1.12, 0.037, sd);                                                                    // 推板
+    box(0.3, 0.05, 0.06, new THREE.MeshStandardMaterial({ color: 0x8a8c88, metalness: 0.6, roughness: 0.4 }), 0.25, 2.04, 0.06, sd);   // 闭门器
+    box(0.26, 0.015, 0.015, M.steel, 0.12, 2.04, 0.08, sd);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.018, 10, 32), M.steel); ring.position.set(0, 1.5, 0.04); sd.add(ring);
+    const port = new THREE.Mesh(new THREE.CircleGeometry(0.155, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.9, 0.84) })); port.position.set(0, 1.5, 0.036); sd.add(port);
+    glassOn(port, { seed: 41, wear: 1.4 });
+    // 安全标志：绿色“工作间 / 仅限员工”，蓝色“必须穿工作服戴发网”，都是印刷 PVC 用螺丝钉在门上
+    const safe = signMaterial(0.4, 0.15, (g, W, H) => {
+      g.fillStyle = '#1d7a4e'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = '#f2f0e8'; g.lineWidth = H * 0.03; g.strokeRect(H * 0.06, H * 0.06, W - H * 0.12, H - H * 0.12);
+      g.fillStyle = '#f2f0e8'; g.textAlign = 'center'; g.font = `700 ${H * 0.34}px ${SANS}`; g.fillText('WORKSHOP', W / 2, H * 0.5);
+      g.font = `500 ${H * 0.16}px ${SANS}`; g.fillText('AUTHORISED STAFF ONLY', W / 2, H * 0.78);
+    }, { kind: 'pvc', ppm: 1800, seed: 7, holes: [[0.06, 0.5], [0.94, 0.5]], hand: [0.8, 0.9] });
+    plane(0.4, 0.15, safe, 0, 1.9, 0.037, 0, sd);
+    const ppe = signMaterial(0.2, 0.28, (g, W, H) => {
+      g.fillStyle = '#f2f0e8'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1f5aa6'; g.beginPath(); g.arc(W / 2, H * 0.36, W * 0.36, 0, 7); g.fill();
+      g.fillStyle = '#fff'; g.beginPath();                                                                                      // 工作服的剪影
+      const cx = W / 2, cy = H * 0.38, s = W * 0.2;
+      g.moveTo(cx - s * 0.5, cy - s); g.lineTo(cx + s * 0.5, cy - s); g.lineTo(cx + s * 1.1, cy - s * 0.4); g.lineTo(cx + s * 0.8, cy); g.lineTo(cx + s * 0.6, cy - s * 0.3);
+      g.lineTo(cx + s * 0.6, cy + s); g.lineTo(cx - s * 0.6, cy + s); g.lineTo(cx - s * 0.6, cy - s * 0.3); g.lineTo(cx - s * 0.8, cy); g.lineTo(cx - s * 1.1, cy - s * 0.4); g.closePath(); g.fill();
+      g.fillStyle = '#1f5aa6'; g.fillRect(cx - 1.5, cy - s * 0.9, 3, s * 1.8);
+      g.fillStyle = '#222'; g.textAlign = 'center'; g.font = `700 ${H * 0.07}px ${SANS}`; g.fillText('COAT & HAIRNET', W / 2, H * 0.83); g.fillText('MUST BE WORN', W / 2, H * 0.92);
+    }, { kind: 'pvc', ppm: 1800, seed: 11, holes: [[0.1, 0.05], [0.9, 0.05], [0.1, 0.95], [0.9, 0.95]] });
+    plane(0.2, 0.28, ppe, -0.3, 1.5, 0.037, 0, sd);
+    decal('Sign023', sd, { pos: [0.3, 1.5, 0.038], w: 0.14, h: 0.14, roughness: 0.6 }); }
+
+  // 门洞：不锈钢包边门框 + 工业 PVC 条形门帘：一条 20 cm 宽、2 mm 厚的淡绿透明软胶条，一条压一条重叠一半，
+  //   挂在镀锌横杆上，每条顶上一块压板两颗螺栓；胶条边缘因为有厚度看着更绿；下半截被推车和人蹭得发乌、起毛，刮痕多在齐胸高（用手推开的地方）
   { const jamb = steelMat(0);
     for (const z of [-0.82, 0.82]) box(0.12, 2.52, 0.06, jamb, 0.02, 1.26, z, hall); box(0.12, 0.08, 1.7, jamb, 0.02, 2.5, 0, hall);
-    const stripTex2 = canvasTexture(64, 512, (g, W, H) => { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, 'rgba(225,235,228,.16)'); gr.addColorStop(0.6, 'rgba(220,226,210,.24)'); gr.addColorStop(1, 'rgba(150,140,110,.55)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      for (let i = 0; i < 30; i++) { g.strokeStyle = `rgba(255,255,255,${0.04 + Math.random() * 0.1})`; const x = Math.random() * W, y = H * (0.45 + Math.random() * 0.55); g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 8, y - 20 - Math.random() * 60); g.stroke(); }
-      g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(2, 0, 1, H); g.fillRect(W - 3, 0, 1, H); });
-    const stripM2 = new THREE.MeshPhysicalMaterial({ map: stripTex2, transparent: true, roughness: 0.25, side: THREE.DoubleSide, depthWrite: false, color: 0xe8f0ea });
-    for (let i = 0; i < 9; i++) { const sg = new THREE.PlaneGeometry(0.2, 2.38, 1, 10), sp = sg.attributes.position; for (let k = 0; k < sp.count; k++) { const y = sp.getY(k); sp.setZ(k, Math.max(0, -y) ** 2 * 0.03 * (i % 2 ? 1 : -0.6)); } sg.computeVertexNormals();
-      const st = new THREE.Mesh(sg, stripM2); st.position.set(0.06 + (i % 2) * 0.006, 1.24, -0.72 + i * 0.18); st.rotation.y = Math.PI / 2 + (rnd() - 0.5) * 0.1; st.renderOrder = 5; hall.add(st); }
-    const bar = cyl(0.012, 0.012, 1.7, M.steel, 0.06, 2.44, 0, hall, 10); bar.rotation.x = Math.PI / 2; }
-  slab(plane(1.5, 0.3, sign([['PROCESSING ROOM', 40, '#ddd', 0.5, 500], ['REGULARS · VISITS BY APPOINTMENT', 20, 'rgba(255,255,255,.6)', 0.86, 500, MONO]], 750, 150, { bg: PALETTE.ink }), 4.985, 2.85, -0.3, -Math.PI / 2, room), { depth: 0.012, edge: 0x2a2a2a });
+    const stripTex = (seed) => canvasTexture(128, 1024, (g, W, H) => {
+      let s = seed * 9301 + 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = 'rgba(232,242,238,.13)'; g.fillRect(0, 0, W, H);                 // 本身几乎全透明：刮痕、脏印、边缘才看得见
+      const gr = g.createLinearGradient(0, H * 0.55, 0, H);                      // 下半截发乌
+      gr.addColorStop(0, 'rgba(120,112,90,0)'); gr.addColorStop(1, 'rgba(120,112,90,.6)'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      g.lineCap = 'round';
+      for (let i = 0; i < 70; i++) {                                            // 细刮痕：多在齐胸高、和底下
+        const y = H * (r() < 0.6 ? 0.35 + r() * 0.25 : 0.7 + r() * 0.3), x = r() * W, l = 4 + r() * 22, a = (r() - 0.5) * 0.9 + (r() < 0.5 ? 0 : Math.PI / 2);
+        g.strokeStyle = `rgba(255,255,255,${0.05 + r() * 0.12})`; g.lineWidth = 0.5 + r() * 0.5;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+      }
+      for (let i = 0; i < 18; i++) { const x = r() * W, y = H * (0.75 + r() * 0.25); g.fillStyle = `rgba(70,60,45,${0.15 + r() * 0.2})`; g.beginPath(); g.ellipse(x, y, 3 + r() * 10, 2 + r() * 6, r(), 0, 7); g.fill(); }   // 蹭上去的黑印
+      g.fillStyle = 'rgba(60,120,100,.55)'; g.fillRect(0, 0, 3, H); g.fillRect(W - 3, 0, 3, H);           // 胶条边缘的厚度显得更绿
+          });
+    const mats = [0, 1, 2].map((k) => new THREE.MeshPhysicalMaterial({ map: stripTex(k + 3), color: 0xffffff, transparent: true, roughness: 0.12, clearcoat: 0.6, clearcoatRoughness: 0.15, side: THREE.DoubleSide, depthWrite: false, forceSinglePass: true }));
+    let rs = 5; const rr = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+    const N = 11, pitch = 1.58 / (N - 1);
+    for (let i = 0; i < N; i++) {
+      const sg = new THREE.PlaneGeometry(0.2, 2.36, 2, 16), sp = sg.attributes.position, lean = (rr() - 0.5) * 0.05, bow = (rr() - 0.3) * 0.04;
+      for (let k = 0; k < sp.count; k++) { const y = sp.getY(k), x = sp.getX(k), f = Math.max(0, (1.18 - y) / 2.36); sp.setZ(k, f * f * bow + f * lean + Math.sin(x * 15) * 0.002); }
+      sg.computeVertexNormals();
+      const st = new THREE.Mesh(sg, mats[i % 3]);
+      st.position.set(0.05 + (i % 2) * 0.006, 1.22, -0.79 + i * pitch); st.rotation.y = Math.PI / 2 + (rr() - 0.5) * 0.06; st.renderOrder = 5; hall.add(st);
+      box(0.012, 0.04, 0.2, M.steel, 0.05 + (i % 2) * 0.006, 2.4, -0.79 + i * pitch, hall);                                    // 压板
+    }
+    box(0.03, 0.05, 1.7, pbr('Metal009', 0.05, 1.7, { size: 0.3, metalness: 0.7, roughness: 0.5 }), 0.05, 2.44, 0, hall); }  // 镀锌横杆
+  // 门洞上方的门牌：层压板雕刻牌，四颗螺丝
+  plane(1.3, 0.26, signMaterial(1.3, 0.26, (g, W, H) => {
+    g.fillStyle = '#23272a'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#e8e4da'; g.textAlign = 'center'; g.font = `600 ${H * 0.36}px ${SANS}`; g.fillText('PROCESSING ROOM', W / 2, H * 0.52);
+    g.fillStyle = 'rgba(232,228,218,.65)'; g.font = `500 ${H * 0.14}px ${MONO}`; g.fillText('REGULARS · VISITS BY APPOINTMENT', W / 2, H * 0.8);
+  }, { kind: 'laminate', ppm: 1200, seed: 19, holes: [[0.03, 0.18], [0.97, 0.18], [0.03, 0.82], [0.97, 0.82]] }), 4.99, 2.85, -0.3, -Math.PI / 2, room);
   box(0.06, 1.42, 1.06, M.ink, 5.0, 1.55, -1.72, room);                         // 灯箱往前挪，给围裙挂杆让地方
   const lightbox = plane(0.96, 1.28, canvasTexture(8, 8, (g) => { g.fillStyle = '#f3eee6'; g.fillRect(0, 0, 8, 8); }), 4.965, 1.55, -1.72, -Math.PI / 2, room, true);
   lightbox.material.color.setScalar(0.82);
@@ -1313,7 +1388,7 @@ export function createRoom(env) {
   { const c5 = ageChair(model('plastic_monobloc_chair_01', { pos: [-0.42, 0, 1.3], rot: 0.9, parent: room }), { tint: 0xe8dcc0, grime: 0.55, scratch: 0.7, dirt: 'SurfaceImperfections009', seed: 5 });       // 第三张桌子尽头，被拉开；晒黄
     const cu = seatCushion({ mat: pbr('denim_fabric_03', 0.38, 0.36, { size: 0.35, color: 0xd0d8e0 }), seed: 11, sag: 1, dirt: 0.55, h: 0.04 }); cu.position.set(0.02, 0.445, 0.05); cu.rotation.y = 0.12; c5.add(cu); }   // 旧牛仔布垫
   ageChair(model('plastic_monobloc_chair_01', { pos: [-6.5, 0, -3.5], rot: 0.25, parent: room }), { tint: 0xd2ccbc, grime: 1, scratch: 0.9, dirt: 'SurfaceImperfections003', scr: 'Scratches003', seed: 6 });   // 墙角一把（这款椅子的模型不能套叠，摞起来一定穿插，所以不摞）；最旧、最脏
-  model('WetFloorSign_01', { pos: [1.3, 0, -0.75], rot: 0.5, scale: 1.25, parent: room });
+  model('WetFloorSign_01', { pos: [1.3, 0, -0.75], rot: 0.5, scale: 1.25, parent: room }).userData.post = { r: 0.25, pts: [[0, 0.3, 0]] };   // a round keep-out you slide round (its box next to the stools left no way through)
   model('trashbag', { pos: [-3.5, 0, -3.62], rot: 1, parent: room }); model('trashbag', { pos: [-3.62, 0, -3.05], rot: 2.2, scale: 0.85, parent: room });   // 冷柜左边，不贴着冷柜
   model('korean_fire_extinguisher_01', { pos: [4.78, 0, -2.05], rot: -Math.PI / 2, parent: room });   // 挪开，不再和右墙的盆栽重叠
   model('wall_clock', { pos: [-2.5, 3.3, -3.98], parent: room });
