@@ -157,12 +157,41 @@ export function buildOffice(ctx) {
   // 电话：米色按键座机，听筒架在上面，卷线
   { const ph = new THREE.Group(); ph.position.set(DX + 0.2, T, DZc + 0.58); ph.rotation.y = Math.PI / 2 + 0.3; g.add(ph);
     const pm = pbr('Plastic013B', 0.21, 0.22, { size: 0.25, color: 0xd6cdb4, roughness: 0.5 });
-    const base = RB(0.2, 0.05, 0.22, 0.015, pm, 0, 0.025, 0, ph); base.rotation.x = 0;
-    RB(0.21, 0.035, 0.055, 0.015, pm, 0, 0.068, -0.03, ph);                         // 听筒
-    const keys = canvasTexture(96, 128, (c, W, Hh) => { c.fillStyle = '#d6cdb4'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#efe8d8'; for (let r = 0; r < 4; r++) for (let k = 0; k < 3; k++) { c.fillRect(10 + k * 28, 10 + r * 28, 22, 20); } c.fillStyle = '#2a2a2a'; c.font = 'bold 14px Arial'; '123456789*0#'.split('').forEach((t, i) => c.fillText(t, 16 + (i % 3) * 28, 26 + (i / 3 | 0) * 28)); });
-    plane(0.09, 0.12, new THREE.MeshStandardMaterial({ map: keys, roughness: 0.5 }), 0, 0.0505, 0.05, 0, ph).rotation.x = -Math.PI / 2;
-    const coil = new THREE.CatmullRomCurve3(Array.from({ length: 40 }, (_, i) => { const t = i / 39, a = t * 50; return new THREE.Vector3(0.11 + t * 0.03 + Math.cos(a) * 0.006, 0.06 - t * 0.055 + Math.sin(a) * 0.006, -0.03 + t * 0.08); }));
-    ph.add(new THREE.Mesh(new THREE.TubeGeometry(coil, 120, 0.0018, 4), new THREE.MeshStandardMaterial({ color: 0xc8bea4, roughness: 0.5 }))); }
+    const trim = new THREE.MeshStandardMaterial({ color: 0x726952, roughness: 0.85 });
+    const caps = new THREE.MeshStandardMaterial({ color: 0xe9dfc5, roughness: 0.64 });
+    RB(0.191, 0.013, 0.209, 0.005, trim, 0, 0.008, 0, ph);
+    RB(0.2, 0.045, 0.22, 0.011, pm, 0, 0.031, 0, ph);
+    // Sink the bezel into the flat top, leaving a continuous front lip.
+    const keypad = new THREE.Group();
+    keypad.position.set(0, 0.0535, 0.031);
+    ph.add(keypad);
+    RB(0.094, 0.005, 0.104, 0.002, trim, 0, -0.0015, 0, keypad);
+    const pitchX = 0.029, pitchZ = 0.024;
+    for (let i = 0; i < 12; i++) {
+      RB(0.025, 0.006, 0.0195, 0.002, caps, (i % 3 - 1) * pitchX, 0.002, (Math.floor(i / 3) - 1.5) * pitchZ, keypad);
+    }
+    const legends = canvasTexture(348, 384, (c, w, h) => {
+      c.fillStyle = '#302e28'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.font = 'bold 51px Arial';
+      Array.from('123456789*0#').forEach((key, i) => c.fillText(key, (i % 3 + 0.5) * w / 3, (Math.floor(i / 3) + 0.5) * h / 4));
+    });
+    plane(3 * pitchX, 4 * pitchZ, new THREE.MeshStandardMaterial({ map: legends, alphaTest: 0.4, roughness: 0.75 }), 0, 0.00515, 0, 0, keypad).rotation.x = -Math.PI / 2;
+
+    // The two receiver cups rest on saddles; the narrower bridge clears the cradle.
+    for (const x of [-0.074, 0.074]) {
+      RB(0.055, 0.009, 0.059, 0.004, trim, x, 0.056, -0.059, ph);
+      RB(0.057, 0.037, 0.062, 0.012, pm, x, 0.078, -0.059, ph);
+    }
+    RB(0.17, 0.022, 0.039, 0.009, pm, 0, 0.086, -0.059, ph);
+    const lead = [new THREE.Vector3(0.098, 0.077, -0.059)];
+    for (let i = 0; i <= 108; i++) {
+      const t = i / 108, turn = 18 * Math.PI * t;
+      lead.push(new THREE.Vector3(0.112 + 0.021 * Math.sin(Math.PI * t) + 0.004 * Math.cos(turn),
+        0.009 + 0.060 * (1 - t) ** 3 + 0.014 * t ** 5 + 0.004 * Math.sin(turn), -0.057 + 0.102 * t));
+    }
+    lead.push(new THREE.Vector3(0.099, 0.024, 0.049));
+    const coil = new THREE.CatmullRomCurve3(lead);
+    ph.add(new THREE.Mesh(new THREE.TubeGeometry(coil, 180, 0.0016, 6), trim)); }
   // 文件夹一摞（牛皮纸，露出的纸边、标签）
   { const fg = new THREE.Group(); fg.position.set(DX + 0.23, T, DZc - 0.55); fg.rotation.y = 0.12; g.add(fg);
     const manila = new THREE.MeshStandardMaterial({ color: 0xc8a86a, roughness: 0.85 }), paper = new THREE.MeshStandardMaterial({ color: 0xece6d6, roughness: 0.95 });
