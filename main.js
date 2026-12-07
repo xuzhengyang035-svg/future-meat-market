@@ -428,6 +428,7 @@ const labEls = makeHotspots(LAB_HOTSPOTS.filter((h) => !h.nopin), $('#labspots')
 const sceneLayer = (id) => { const d = document.createElement('div'); d.id = id; d.className = 'spots'; document.body.appendChild(d); return d; };
 let infoOpen = null;
 function sceneSpot(h) {
+  if (h.exit && state.view === 'warehouse' && wh?.openShutter) { if (!h.leaving) { h.leaving = true; NAV.warehouse.stop(); wh.openShutter(() => { h.leaving = false; location.hash = '#/' + h.route; }); } return; }   // door 02: the shutter rolls up first, then out
   if (h.route !== undefined) { location.hash = '#/' + h.route; return; }
   if (h.eye) { location.hash = `#/${state.view}/${h.id}`; return; }       // 有机位的：走近再看
   if (infoOpen === h.id) { hideInfo(); return; }
@@ -1694,7 +1695,7 @@ function revealed() {
 function fade(fn, label, view) {
   const f = $('#fade');
   const from = state.view === 'room' && NAV.room.station === 'office' ? 'office' : state.view, to = label === 'BACK OFFICE' ? 'office' : view;
-  if (from !== to && from !== 'boot') SFX.door((from === 'street' || to === 'street') ? 'shop' : (from === 'office' || to === 'office') ? 'office' : 'metal', otherPlaceBuilt(view));
+  if (from !== to && from !== 'boot') SFX.door(((from === 'street' && to !== 'warehouse') || (to === 'street' && from !== 'warehouse')) ? 'shop' : (from === 'office' || to === 'office') ? 'office' : 'metal', otherPlaceBuilt(view));
   clearTimeout(fadeTimer);
   f.querySelector('.tl').textContent = label;
   f.classList.remove('out'); void f.offsetWidth; f.classList.add('on');

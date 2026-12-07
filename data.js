@@ -236,6 +236,8 @@ export const WH_HOTSPOTS = [
       { at: [10.24, 1.5, -29.94], title: 'Old photo', item: 'photo' },
       { at: [9.87, 0.95, -29.66], title: 'Failed sample', item: 'jar' },
     ] },
+  { id: 'exit', label: 'Door 02 · out to the street · ', pos: [-9.0, 1.2, -29.5], route: 'street', exit: true,
+    marquee: 'Door 02 · back alley · ' },
   { id: 'office', label: 'Office · ', pos: [-4.8, 1.5, 3.9], route: 'office',
     marquee: 'Office · donor register · ' },
   { id: 'back', label: 'Back to the shop · ', pos: [-1.3, 1.5, 3.9], route: '',

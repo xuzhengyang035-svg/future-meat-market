@@ -1103,14 +1103,16 @@ varying vec3 vFW; uniform float uBase; uniform float uEdge; uniform float uBands
   for (const [x, z] of [[1.2, -6.8], [-2.9, -14.4], [3.9, -4.2], [0.3, -16.2]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), M.wrap); b.scale.set(1.4, 0.45, 1.1); b.position.set(x, 0.05, z); b.rotation.y = rnd() * 3; root.add(b); }
   for (const [x, z, r] of [[1.0, -9.9, 0.4], [-0.9, -4.6, 2.1], [4.2, -11.2, 1.0]]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.15), new THREE.MeshStandardMaterial({ color: 0xece8dc, roughness: 0.9 })); l.rotation.set(-Math.PI / 2, 0, r); l.position.set(x, 0.006, z); root.add(l); }
   { const bd = box(1.0, 0.022, 0.14, M.pallet, 1.4, 0.011, -13.3, root); bd.rotation.y = 0.5; const bd2 = box(0.45, 0.022, 0.14, M.pallet, 1.95, 0.011, -13.7, root); bd2.rotation.y = 0.8; }
+  let shutter = null, shutterParts = [];
   // ================================================================ 02 号门：地面上的大卷帘门，拉起来一半，门外是下着雨的后巷（和店外那一页同一个雨夜）
   let rainTex = null;
   { const D0 = -10.8, D1 = -7.2, DH = 4.2, OPEN = 1.5, cx = (D0 + D1) / 2;
     for (const x of [D0 - 0.08, D1 + 0.08]) { box(0.16, DH + 0.3, 0.32, M.rackRed, x, (DH + 0.3) / 2, Z1 + 0.12, root); box(0.06, DH, 0.1, M.steel, x + (x < cx ? 0.11 : -0.11), DH / 2, Z1 + 0.06, root); }   // 门框柱 + 导轨
     box(D1 - D0 + 0.4, 0.3, 0.32, M.rackRed, cx, DH + 0.15, Z1 + 0.12, root);
     box(D1 - D0 + 0.2, 0.55, 0.55, M.rackDark, cx, DH + 0.55, Z1 + 0.35, root);                                    // 卷轴箱
-    const sh = plane(D1 - D0, DH - OPEN, pbr('rusty_metal_shutter', D1 - D0, DH - OPEN, { size: 2.4, roughness: 0.55, metalness: 0.45, color: 0xa8a8a0 }), cx, (DH + OPEN) / 2, Z1 + 0.04, 0, root);
-    box(D1 - D0 - 0.02, 0.08, 0.06, M.steel, cx, OPEN + 0.04, Z1 + 0.05, root); box(0.3, 0.03, 0.06, M.rackDark, cx, OPEN + 0.12, Z1 + 0.09, root);   // 底梁 + 拉手
+    const sh = shutter = plane(D1 - D0, DH - OPEN, pbr('rusty_metal_shutter', D1 - D0, DH - OPEN, { size: 2.4, roughness: 0.55, metalness: 0.45, color: 0xa8a8a0 }), cx, (DH + OPEN) / 2, Z1 + 0.04, 0, root);
+    shutterParts = [box(D1 - D0 - 0.02, 0.08, 0.06, M.steel, cx, OPEN + 0.04, Z1 + 0.05, root), box(0.3, 0.03, 0.06, M.rackDark, cx, OPEN + 0.12, Z1 + 0.09, root)];   // 底梁 + 拉手
+    shutter.userData.roll = { DH, OPEN };
     plane(1.4, 1.0, new THREE.MeshStandardMaterial({ map: paintedText('02', { W: 512, H: 360, size: 300, color: 'rgba(150,40,30,.88)' }), transparent: true, roughness: 0.7, depthWrite: false }), cx + 0.6, 3.2, Z1 + 0.045, 0, root);   // 门上刷的大号“02”
     plane(1.2, 0.36, lit(textTex([['DOOR 02 · GROUND LEVEL', 34, '#fff', 0.5, 800], ['NO PARKING · KEEP CLEAR', 22, 'rgba(255,255,255,.75)', 0.84, 500]], 420, 120, { bg: '#7a2420', age: 0.8 })), cx, DH + 1.1, Z1 + 0.03, 0, root);
     floorHazard(cx, Z1 + 0.5, D1 - D0, 0.5);
@@ -1399,5 +1401,14 @@ varying vec3 vFW; uniform float uBase; uniform float uEdge; uniform float uBands
     warnL.intensity = 2 * (0.5 + 0.5 * Math.sign(Math.sin(t * 3)));        // 警示灯一闪一闪
     if (rainTex) rainTex.offset.y = (t * 1.6) % 1;                            // 02 号门外的雨
   }
-  return { scene, tick, load, onFocus(id, on) { if (id === 'atlas' && atlas) atlas.to = on ? 1 : 0; } };
+  // leaving by door 02: the shutter rolls up into its box (top edge stays put, the bottom rises), then done()
+  function openShutter(done) {
+    if (!shutter) return done();
+    const { DH, OPEN } = shutter.userData.roll, s = { b: OPEN }, h0 = DH - OPEN, y0 = shutterParts.map((o) => o.position.y);
+    gsap.to(s, { b: 2.35, duration: 1.4, ease: 'power1.inOut', onUpdate() {
+      const h = DH - s.b; shutter.scale.y = h / h0; shutter.position.y = (DH + s.b) / 2;
+      shutterParts.forEach((o, i) => { o.position.y = y0[i] + (s.b - OPEN); });
+    }, onComplete: done });
+  }
+  return { scene, tick, load, openShutter, onFocus(id, on) { if (id === 'atlas' && atlas) atlas.to = on ? 1 : 0; } };
 }
