@@ -75,6 +75,8 @@ function drawStatic(g) {
   [['ACTIVE BATCHES', 108], ['MEAN DOUBLING', 214], ['ANIMALS SLAUGHTERED', 318]].forEach(([l, y]) => { g.fillStyle = DIM; g.fillText(l, 52, y + 18); });
 }
 
+const BUCKETS = Array.from({ length: 9 }, () => []);
+const BUCKET_INK = [...[0.5, 0.65, 0.8, 0.95].map((a) => `rgba(184,255,106,${a})`), ...[0.5, 0.65, 0.8, 0.95].map((a) => `rgba(255,226,190,${a})`), '#ffffff'];
 export function createMonitor() {
   const c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -88,7 +90,7 @@ export function createMonitor() {
 
   sd = 41;
   const log = Array.from({ length: 22 }, logRow);
-  let logOff = 0, last = -1, wave = [], waveT = 0;
+  let logOff = 0, last = -1, wave = [], waveT = 0, seen = 0;
   const hours = Array.from({ length: 12 }, (_, i) => 40 + 30 * Math.sin(i * 0.9) + R() * 20);
 
   function draw(t, b, r) {
@@ -126,14 +128,22 @@ export function createMonitor() {
       const k = 2.6 / (2.6 + z2);
       return [cx + x1 * S * k, cy + y1 * S * k, z2];
     };
+    // points are sorted into a few colour / depth buckets and each bucket filled as one path:
+    // a fillStyle per point (3,500 colour strings to parse, 12 times a second) was most of the monitor's cost
+    for (const p of BUCKETS) p.length = 0;
     for (let i = 0; i < shown; i++) {
       const q = CLOUD[i], [x, y, z] = proj(q);
       const near = Math.max(0, 1 - Math.abs(y - scanY) / 14);
-      const a = 0.45 + (1 - (z + 1) / 2) * 0.5 + near * 0.5;
-      g.fillStyle = near > 0.2 ? '#ffffff' : q.k ? `rgba(255,226,190,${a})` : `rgba(184,255,106,${a})`;
       const s = q.k ? 2.6 : 2.2 + near * 1.6;
-      g.fillRect(x - s / 2, y - s / 2, s, s);
+      const k = near > 0.2 ? 8 : (q.k ? 4 : 0) + Math.max(0, Math.min(3, Math.floor((1 - (z + 1) / 2 + near) * 4)));
+      BUCKETS[k].push(x - s / 2, y - s / 2, s);
     }
+    BUCKETS.forEach((p, k) => {
+      if (!p.length) return;
+      g.fillStyle = BUCKET_INK[k]; g.beginPath();
+      for (let j = 0; j < p.length; j += 3) g.rect(p[j], p[j + 1], p[j + 2], p[j + 2]);
+      g.fill();
+    });
     // scan line + its readout
     g.strokeStyle = 'rgba(255,255,255,.55)'; g.setLineDash([3, 4]); g.beginPath(); g.moveTo(376, scanY + 0.5); g.lineTo(904, scanY + 0.5); g.stroke(); g.setLineDash([]);
     g.fillStyle = INK; g.font = `400 10px ${MONO}`; g.textAlign = 'right'; g.fillText(`Z ${((scanY - cy) / 150).toFixed(3)}`, 900, scanY - 5); g.textAlign = 'left';
@@ -187,8 +197,11 @@ export function createMonitor() {
 
   return {
     texture: tex,
+    // watch(mesh): only redraw while the screen is actually being drawn (on screen, in the room you're in)
+    watch(mesh) { mesh.onBeforeRender = () => { seen = performance.now(); }; },
     tick(t, b, r) {
       if (t - last < 1 / FPS) return;
+      if (last >= 0 && performance.now() - seen > 400) return;
       last = t;
       draw(t, b, r);
     },

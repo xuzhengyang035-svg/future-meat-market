@@ -201,18 +201,58 @@ export function rug(parent, x, z, w, d, angle) {
     g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(190,170,140,.32)'; g.beginPath(); g.ellipse(W * 0.6, H * 0.5, W * 0.32, H * 0.2, -0.25, 0, 7); g.fill();
     g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(90,76,60,.45)'; g.beginPath(); g.ellipse(W * 0.62, H * 0.52, W * 0.2, H * 0.12, -0.25, 0, 7); g.fill();
     g.restore();
-    // fringe: loose cotton strands at both short ends
-    g.strokeStyle = '#ddd2bc'; g.lineWidth = Math.max(1, u * 0.35);
+    // decades on a floor: sun-bleached down one side, the pile worn through to the pale warp in patches, old spills, grime at the edges
+    const R = (() => { let q = 7; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+    const blobPath = (x, y, rx, ry, n = 11, c = g) => { c.beginPath(); for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, k = 0.6 + R() * 0.55; c.lineTo(x + Math.cos(a) * rx * k, y + Math.sin(a) * ry * k); } c.closePath(); };
+    { const soft = document.createElement('canvas'); soft.width = W; soft.height = H; const sg = soft.getContext('2d'); sg.filter = `blur(${Math.max(1, Math.round(u * 0.35))}px)`; sg.drawImage(g.canvas, 0, 0); g.drawImage(soft, 0, 0); }   // hand-knotted: the pattern edges are fuzzy, not vector-sharp
+    const sun = g.createLinearGradient(F, 0, W - F, H * 0.3); sun.addColorStop(0, 'rgba(225,205,170,0)'); sun.addColorStop(1, 'rgba(225,205,170,.38)');
+    g.save(); g.globalCompositeOperation = 'screen'; g.fillStyle = sun; g.fillRect(F, 0, W - F * 2, H); g.restore();
+    g.save(); g.globalCompositeOperation = 'saturation'; g.fillStyle = 'rgba(128,128,128,.45)'; g.fillRect(F, 0, W - F * 2, H);
+    g.globalCompositeOperation = 'multiply'; g.fillStyle = 'rgba(176,160,136,.5)'; g.fillRect(F, 0, W - F * 2, H);   // dust in the pile dulls every colour
+    g.globalCompositeOperation = 'screen'; g.fillStyle = 'rgba(60,54,46,.35)'; g.fillRect(F, 0, W - F * 2, H); g.restore();
+    // bald patches: the knots worn off where feet go, the cream warp showing through in lines; soft-edged, the pattern still faintly there
+    const worn = document.createElement('canvas'); worn.width = W; worn.height = H; const wg = worn.getContext('2d');
+    wg.filter = `blur(${Math.round(u * 1.2)}px)`; wg.fillStyle = '#fff';
+    for (let i = 0; i < 26; i++) { const t = R(), x = W * (0.25 + t * 0.55) + (R() - 0.5) * W * 0.12, y = H * (0.62 - t * 0.3) + (R() - 0.5) * H * 0.22; blobPath(x, y, u * (1.5 + R() * 5), u * (1 + R() * 3), 11, wg); wg.globalAlpha = 0.35 + R() * 0.5; wg.fill(); }   // along the walking line
+    wg.filter = 'none'; wg.globalAlpha = 1; wg.globalCompositeOperation = 'source-in';
+    wg.fillStyle = '#bba783'; wg.fillRect(0, 0, W, H);
+    wg.fillStyle = 'rgba(110,92,66,.55)'; for (let px = 0; px < W; px += u * 0.75) wg.fillRect(px, 0, Math.max(1, u * 0.2), H);   // the warp threads
+    g.save(); g.globalAlpha = 0.7; g.drawImage(worn, 0, 0); g.restore();
+    g.save(); g.filter = `blur(${Math.round(u * 6)}px)`; g.globalCompositeOperation = 'multiply';                   // ground-in grime, blotchy, everywhere
+    for (let i = 0; i < 30; i++) { blobPath(F + R() * (W - F * 2), R() * H, u * (5 + R() * 12), u * (4 + R() * 9)); g.fillStyle = `rgba(${95 + R() * 40},${82 + R() * 30},${66 + R() * 20},${0.18 + R() * 0.2})`; g.fill(); }
+    g.restore();
+    g.save(); g.filter = `blur(${Math.round(u * 1.5)}px)`; g.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < 7; i++) { blobPath(W * (0.15 + R() * 0.7), H * (0.15 + R() * 0.7), u * (2 + R() * 6), u * (1.5 + R() * 4)); g.fillStyle = `rgba(${70 + R() * 30},${48 + R() * 20},${30},${0.3 + R() * 0.25})`; g.fill(); }   // old spills
+    g.lineWidth = u * 0.5; for (let i = 0; i < 3; i++) { g.strokeStyle = 'rgba(70,45,28,.4)'; g.beginPath(); g.ellipse(W * (0.3 + R() * 0.4), H * (0.25 + R() * 0.5), u * 2.4, u * 2.2, 0, 0, 5.6); g.stroke(); }   // cup rings
+    const edge = g.createLinearGradient(0, 0, 0, H); edge.addColorStop(0, 'rgba(60,52,44,.55)'); edge.addColorStop(0.14, 'rgba(60,52,44,0)'); edge.addColorStop(0.86, 'rgba(60,52,44,0)'); edge.addColorStop(1, 'rgba(60,52,44,.55)');
+    g.fillStyle = edge; g.fillRect(F, 0, W - F * 2, H);
+    g.fillStyle = 'rgba(70,62,52,.35)'; g.fillRect(F, 0, u * 5, H); g.fillRect(W - F - u * 5, 0, u * 5, H);
+    g.restore();
+    // fringe: loose cotton strands at both short ends, grey with dirt, matted, some pulled out altogether
+    g.lineWidth = Math.max(1, u * 0.35);
     for (let y = u; y < H - u; y += u * 0.9) for (const [x0, dir] of [[F, -1], [W - F, 1]]) {
-      const l = F * (0.6 + Math.random() * 0.45); g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + dir * l, y + (Math.random() - 0.5) * u); g.stroke();
+      if (R() < 0.18) continue;
+      const l = F * (0.25 + R() * 0.8); g.strokeStyle = R() < 0.5 ? '#a99e88' : '#8c826f'; g.beginPath(); g.moveTo(x0, y); g.quadraticCurveTo(x0 + dir * l * 0.5, y + (R() - 0.5) * u * 2, x0 + dir * l, y + (R() - 0.5) * u * 3); g.stroke();
     }
+    // moth holes and a couple of tears right through, the floor shows
+    g.save(); g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 5; i++) { blobPath(W * (0.18 + R() * 0.64), H * (0.15 + R() * 0.7), u * (0.4 + R() * 1.1), u * (0.3 + R() * 0.8), 8); g.fill(); }
+    g.restore();
     // the cut fabric edge is a little ragged
     g.save(); g.globalCompositeOperation = 'destination-out';
     for (let i = 0; i < 60; i++) { const top = Math.random() < 0.5; g.beginPath(); g.ellipse(F + Math.random() * (W - F * 2), top ? 0 : H, u * (0.4 + Math.random()), u * (0.3 + Math.random() * 0.6), 0, 0, 7); g.fill(); }
     g.restore();
-  }, { kind: 'rug', ppm: 460, max: 1600, amount: 0.8, seed: 61, chips: 0, dust: 0.3, fade: 1.3, transparent: true });
+  }, { kind: 'rug', ppm: 420, max: 1800, amount: 1, seed: 61, chips: 0, dust: 0.6, fade: 1.8, transparent: true });
   m.depthWrite = true; m.transparent = false; m.alphaTest = 0.5;
-  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m);
+  // it doesn't lie quite flat: the corner by the door is kicked up
+  const geo = new THREE.PlaneGeometry(w, d, 40, 28), P = geo.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const px = P.getX(i), py = P.getY(i), cx = px - w / 2, cy = py + d / 2, c = Math.hypot(cx, cy);
+    const curl = Math.max(0, 1 - c / 0.55) ** 2 * 0.06;                                   // the corner nearest the door
+    P.setZ(i, curl);
+  }
+  geo.computeVertexNormals();
+  const o = new THREE.Mesh(geo, m);
   o.rotation.order = 'YXZ'; o.rotation.set(-Math.PI / 2, angle, 0); o.position.set(x, 0.005, z); o.receiveShadow = true;
   parent.add(o);
   return o;

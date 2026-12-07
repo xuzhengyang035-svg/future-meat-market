@@ -225,7 +225,7 @@ export function createLab(env) {
   gFloor.rotation.x = -Math.PI / 2; gFloor.position.set(0, 0, 1.5);
   root.add(gFloor);
   placeMat(root, 'rubber', 0.45, 0.03, 1.92, 0.78);
-  rug(root, 0.15, 2.05, 3.0, 2.0, 0.16);                                // a big old kilim thrown down crooked in the middle of the gallery
+  rug(root, 0.1, 2.0, 4.3, 2.9, 0.14);                                // a big old kilim thrown down crooked in the middle of the gallery
   const gCeil = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), pbr('OfficeCeiling003', 10, 5, { size: 1.2, roughness: 0.9, color: 0x6a6a66 }));   // 矿棉板吊顶（照片扫描）
   gCeil.rotation.x = Math.PI / 2; gCeil.position.set(0, 3, 1.5);
   root.add(gCeil);
@@ -309,7 +309,7 @@ export function createLab(env) {
   // 左墙：生长数据墙
   const monitor = createMonitor();
   box(0.06, 1.56, 2.74, M.frame, -4.97, 1.75, 1.6, root);
-  plane(2.6, 1.4625, monitor.texture, -4.935, 1.75, 1.6, Math.PI / 2, root);
+  monitor.watch(plane(2.6, 1.4625, monitor.texture, -4.935, 1.75, 1.6, Math.PI / 2, root));
   screenGlass(root, 2.6, 1.4625, { x: -4.935, y: 1.75, z: 1.6, ry: Math.PI / 2, seed: 2 });
 
   // 右墙：品牌展板、参观须知（指上去有反应）、宣传册架；提问终端（屏幕就是界面）

@@ -1665,21 +1665,24 @@ async function prepareView(view, onProgress) {
 // 分辨率跟着这台电脑的本事走：先按屏幕原生像素画，卡了才一档一档降，有余力就升回来。
 //   降一档也没变快（卡在别处，或者浏览器自己锁了帧率）就马上升回去，不白白变糊；窗口不在前面时不算数。
 const LEVELS = [1, 0.87, 0.76, 0.66, 0.56];
-const FPS = { frames: 0, from: 0, level: 0, before: 0, locked: !FX || !!store.get('lowgfx'), climbs: 0, slow: 0 };
+const FPS = { frames: 0, from: 0, level: 0, before: 0, locked: !FX || !!store.get('lowgfx'), climbs: 0, slow: 0, work: 0, wn: 0 };
 function setLevel(n, now) { FPS.level = n; quality.scale = LEVELS[n]; resize(); settledAt = now; }
 function watchFps() {
   const now = performance.now();
-  if (document.hidden || !document.hasFocus() || preparing || now - settledAt < 2500 || now - FPS.from > 6000) { FPS.frames = 0; FPS.from = now; return; }
+  if (document.hidden || !document.hasFocus() || preparing || now - settledAt < 2500 || now - FPS.from > 6000) { FPS.frames = 0; FPS.from = now; FPS.work = 0; FPS.wn = 0; return; }
   FPS.frames++;
   if (now - FPS.from < 2500 || FPS.locked) return;
-  const fps = (FPS.frames * 1000) / (now - FPS.from);
-  FPS.frames = 0; FPS.from = now;
+  const fps = (FPS.frames * 1000) / (now - FPS.from), work = FPS.work / Math.max(1, FPS.wn);
+  FPS.frames = 0; FPS.from = now; FPS.work = 0; FPS.wn = 0;
+  // the main thread alone needs most of a frame: this machine is short of CPU, not pixels, so first drop the pass that submits every object a second time
+  if (work > 11 && fps < 50 && quality.ao) { quality.ao = false; settledAt = now; return; }
   if (FPS.before) {                                                           // 刚降过一档：看值不值
     const gained = fps >= FPS.before * 1.06;
     FPS.before = 0;
-    if (!gained) { FPS.locked = true; return setLevel(FPS.level - 1, now); }
+    if (!gained) { FPS.locked = true; quality.ao = false; return setLevel(FPS.level - 1, now); }   // fewer pixels didn't help: the cost is per object, so drop the pass that draws every object twice
   }
   FPS.slow = fps < 42 ? FPS.slow + 1 : 0;                                   // step down well before it feels choppy
+  if (FPS.slow >= 2 && FPS.level === LEVELS.length - 1 && quality.ao) { FPS.slow = 0; quality.ao = false; settledAt = now; return; }   // already at the lowest resolution: drop ambient occlusion too
   if (FPS.slow >= 2 && FPS.level < LEVELS.length - 1) { FPS.slow = 0; FPS.before = fps; setLevel(FPS.level + 1, now); }
   else if (fps >= 52 && FPS.level > 0 && FPS.climbs < 3) { FPS.climbs++; setLevel(FPS.level - 1, now); }
 }
@@ -1720,7 +1723,7 @@ function setView(v) {
   const changed = state.view !== v;
   state.view = v;
   document.body.dataset.view = v;
-  { const cap = v === 'lab' ? 3.0e6 : 0; if (quality.maxPixels !== cap) { quality.maxPixels = cap; resize(); } }   // the lab is the heaviest place: draw it at about 1.4x of a 1080p screen, not at 5 megapixels
+  { const cap = v === 'lab' ? 2.2e6 : 0; if (quality.maxPixels !== cap) { quality.maxPixels = cap; resize(); } }   // the lab is the heaviest place: draw it at about 1.4x of a 1080p screen, not at 5 megapixels
   if (changed) setMarquee(currentMarquee());
   updateBack();
 }
@@ -1865,7 +1868,26 @@ function project(v) {
   return { x: (tmp.x * 0.5 + 0.5) * innerWidth, y: (-tmp.y * 0.5 + 0.5) * innerHeight, behind };
 }
 
+// ?perf in the address: a small readout (fps, the main thread's ms per frame, GPU, pixels, quality) to tell what a slow machine is short of
+const PERF = new URLSearchParams(location.search).has('perf') ? { el: Object.assign(document.createElement('div'), { style: 'position:fixed;right:8px;bottom:44px;z-index:99;font:12px/1.5 ui-monospace,monospace;color:#bff;background:rgba(0,0,0,.72);padding:6px 9px;border-radius:6px;pointer-events:none;white-space:pre' }), n: 0, w: 0, from: performance.now() } : null;
+if (PERF) {
+  document.body.appendChild(PERF.el);
+  renderer.info.autoReset = false;                                          // count every pass of a frame, not just the last one
+  const dbg = renderer.getContext().getExtension('WEBGL_debug_renderer_info');
+  PERF.gpu = (dbg ? renderer.getContext().getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'unknown').replace(/ANGLE \(|\)$|Direct3D11.*|vs_5_0.*/g, '').slice(0, 60);
+}
+function perfTick(w0) {
+  const now = performance.now(); PERF.n++; PERF.w += now - w0;
+  if (now - PERF.from < 500) return;
+  const c = renderer.domElement, i = renderer.info.render;
+  PERF.el.textContent = `${(PERF.n * 1000 / (now - PERF.from)).toFixed(0)} fps   js ${(PERF.w / PERF.n).toFixed(1)} ms
+${PERF.gpu}
+${c.width}×${c.height}  scale ${quality.scale}  ao ${quality.ao ? 'on' : 'off'}${FPS.locked ? '  locked' : ''}
+draws ${(i.calls / PERF.n).toFixed(0)}  tris ${(i.triangles / PERF.n / 1000).toFixed(0)}k`;
+  renderer.info.reset(); PERF.n = 0; PERF.w = 0; PERF.from = now;
+}
 function loop() {
+  const w0 = performance.now();
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   if (preparing || !readyViews.has(state.view)) { requestAnimationFrame(loop); return; }                    // 正在备场景：盖着转场画面，不用画
@@ -1919,6 +1941,8 @@ function loop() {
   }
 
   feedback(dt);
+  FPS.work += performance.now() - w0; FPS.wn++;
+  if (PERF) perfTick(w0);
   requestAnimationFrame(loop);
 }
 
