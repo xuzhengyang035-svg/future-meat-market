@@ -11,15 +11,16 @@ const SLOT = 0.6, STEPS = { tile: [0, 1, 2, 3, 4, 5, 6, 7], concrete: [8, 9, 10]
 // How each place sounds. rain: outdoor bed (lp = how muffled it is), window = rain on glass, roof = rain on a tin roof.
 // verb: reverb length (s) and how much of it; hum: the machines you hear in the background.
 const ROOMS = {
-  street:    { verb: [0.6, 0.06], rain: { out: [1.0, 18000], window: 0, roof: 0 }, hum: {} },
+  // levels measured against the footstep clips: the rain always sits a little under your own steps
+  street:    { verb: [0.6, 0.06], rain: { out: [0.55, 18000], window: 0, roof: 0 }, hum: {} },
   // indoors the rain is mostly overhead: the roof layer, darker the more floors/ceiling there are above you
-  room:      { verb: [1.1, 0.16], rain: { out: [0.11, 1050], window: [0.08, 2500], roof: [0.22, 1850] }, hum: { fridge: 0.9 } },
-  office:    { verb: [0.45, 0.10], rain: { out: [0.085, 850], window: [0.075, 2100], roof: [0.22, 1650] }, hum: { tube: 0.8 } },
-  warehouse: { verb: [2.4, 0.30], rain: { out: [0.09, 800], window: 0, roof: [0.39, 3700] }, hum: { plant: 1 } },
-  lab:       { verb: [1.5, 0.20], rain: { out: [0.075, 700], window: 0, roof: [0.17, 1450] }, hum: { lab: 1 } },
+  room:      { verb: [1.1, 0.16], rain: { out: [0.2, 1050], window: [0.15, 2500], roof: [0.45, 1850] }, hum: { fridge: 0.9 } },
+  office:    { verb: [0.45, 0.10], rain: { out: [0.16, 850], window: [0.14, 2100], roof: [0.45, 1650] }, hum: { tube: 0.8 } },
+  warehouse: { verb: [2.4, 0.30], rain: { out: [0.12, 800], window: 0, roof: [0.5, 3700] }, hum: { plant: 1 } },
+  lab:       { verb: [1.5, 0.20], rain: { out: [0.14, 700], window: 0, roof: [0.36, 1450] }, hum: { lab: 1 } },
 };
 
-let ctx = null, master, dry, verbIn, verbs = [], verbOn = 0, buf = {}, loaded = null, room = null, muted = false, lastStep = {};
+let ctx = null, doorWait = null, shown = false, master, dry, verbIn, verbs = [], verbOn = 0, buf = {}, loaded = null, room = null, muted = false, lastStep = {};
 const rain = {}, hums = {};
 try { muted = localStorage.getItem('pork-muted') === '1'; } catch (e) { /* private window */ }
 
@@ -62,6 +63,10 @@ function start() {
   machine('tube', [[100, 0.004], [200, 0.003], [300, 0.0025], [400, 0.0012]], 4000, 0.0015);   // fluorescent tubes buzzing
   machine('plant', [[50, 0.012], [75, 0.004]], 160, 0.030);                          // cold-store refrigeration plant
   machine('lab', [[60, 0.006], [120, 0.004]], 900, 0.012);                            // incubators and air handling
+  if (room) loadAll();                             // otherwise wait until a place is on screen: the scene's textures load first
+}
+function loadAll() {
+  if (loaded || !ctx) return;
   loaded = Promise.all(FILES.map(async (f) => {
     try { const r = await fetch(BASE + f + '.mp3'); buf[f] = await ctx.decodeAudioData(await r.arrayBuffer()); } catch (e) { /* a missing clip just stays silent */ }
   })).then(() => {
@@ -76,8 +81,7 @@ function start() {
       rain[k] = { lp, g };
     }
     const r = room; room = null; if (r) setRoom(r);       // silent until the first frame of a place says where we are
-    let d = null; try { d = sessionStorage.getItem('pork-door'); sessionStorage.removeItem('pork-door'); } catch (e) { /* ignore */ }
-    if (d) door(d);
+    if (shown) uncovered();                               // the cover lifted before the clips arrived
   });
 }
 
@@ -86,6 +90,7 @@ export function setRoom(name) {
   if (name === room) return;
   room = name;
   if (!ctx) return;
+  loadAll();
   const R = ROOMS[name], t = ctx.currentTime, T = 0.6;
   // reverb: load the new tail into the idle convolver and crossfade
   const next = verbs[1 - verbOn], cur = verbs[verbOn];
@@ -122,8 +127,17 @@ export function footstep(surface = 'tile', speed = 2) {
 }
 
 // later = the page is about to reload into the next place: the door is heard on arrival instead (a reload would cut it off)
+// Either way the door waits for the loading screen / black transition to lift, so you hear it as you step in.
 export function door(kind = 'metal', later = false) {
   if (later) { try { sessionStorage.setItem('pork-door', kind); } catch (e) { /* ignore */ } return; }
+  doorWait = kind; shown = false;
+}
+// main.js calls this when nothing covers the scene any more
+export function uncovered() {
+  shown = true;
+  if (!doorWait) { try { doorWait = sessionStorage.getItem('pork-door'); sessionStorage.removeItem('pork-door'); } catch (e) { /* ignore */ } }
+  if (!doorWait || !buf.door_shop) return;               // clips still loading: loadAll() calls back here
+  const kind = doorWait; doorWait = null;
   play(kind === 'shop' ? 'door_shop' : 'door_metal', { gain: kind === 'shop' ? 0.8 : 0.7, rate: kind === 'office' ? 1.12 : 1 });
 }
 export const fridgeOpen = () => play('fridge_open', { gain: 0.8 });

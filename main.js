@@ -1665,6 +1665,11 @@ function watchFps() {
   if (FPS.slow >= 2 && FPS.level < LEVELS.length - 1) { FPS.slow = 0; FPS.before = fps; setLevel(FPS.level + 1, now); }
   else if (fps >= 52 && FPS.level > 0 && FPS.climbs < 3) { FPS.climbs++; setLevel(FPS.level - 1, now); }
 }
+// the scene is in view once the loading screen is gone and no transition is covering it: doors are heard then
+function revealed() {
+  const f = $('#fade');
+  if ($('#loading').classList.contains('gone') && (!f.classList.contains('on') || f.classList.contains('out'))) SFX.uncovered();
+}
 function fade(fn, label, view) {
   const f = $('#fade');
   const from = state.view === 'room' && NAV.room.station === 'office' ? 'office' : state.view, to = label === 'BACK OFFICE' ? 'office' : view;
@@ -1684,7 +1689,7 @@ function fade(fn, label, view) {
     await prepareView(view, say);
     if (tok !== fadeTok) return;
     requestAnimationFrame(() => requestAnimationFrame(() => {                      // 等新场景画完第一帧再揭开
-      f.classList.add('out');
+      f.classList.add('out'); revealed();
       fadeTimer = setTimeout(() => f.classList.remove('on', 'out'), 650);
     }));
   }, 720);
@@ -1919,5 +1924,5 @@ route();
 // 真正画出两帧之后才到 100% 并揭开
 requestAnimationFrame(() => requestAnimationFrame(() => {
   if (LD.el) LD.el.textContent = 'Open for business · 100%'; if (LD.arc) LD.arc.style.strokeDashoffset = '0';
-  setTimeout(() => $('#loading').classList.add('gone'), 250);
+  setTimeout(() => { $('#loading').classList.add('gone'); revealed(); }, 250);
 }));
