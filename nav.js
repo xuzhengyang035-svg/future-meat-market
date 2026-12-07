@@ -5,6 +5,12 @@
 //        · 键盘：↑ / W 往前，← → / A D 转向并选中旁边那条，回车走，↓ / S 往回；走到一半也能掉头
 //   走：按人的节奏——慢慢起步、匀速、拐弯和楼梯上慢下来、到了再停；头先转向要走的方向，转头有速度上限，不甩镜头。
 import * as THREE from 'three';
+import { computeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+
+// walking casts ~30 short rays a frame; brute force tests every triangle of every mesh they pass (a merged room shell is 60k of them)
+// a BVH per solid makes each ray a few dozen tests. Meshes without one raycast as before
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 const deg = THREE.MathUtils.radToDeg, rad = THREE.MathUtils.degToRad, clamp = THREE.MathUtils.clamp;
 export const wrap = (a) => ((a + 180) % 360 + 360) % 360 - 180;
@@ -305,7 +311,16 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
   }
 
   // 每一帧走一点
-  function tick(dt) { move(dt); if (onFootstep && visible()) senseSteps(dt); else stepX = null; }
+  function tick(dt) { move(dt); if (onFootstep && visible()) senseSteps(dt); else stepX = null; if (!warming && visible()) { warming = true; setTimeout(warmTrees, 2500); } }
+  // build the solids' BVHs in spare moments while you look around, one mesh per idle slot, so the first step doesn't stall
+  let warming = false;
+  function warmTrees() {
+    const list = solids || collectSolids(); if (!list) { warming = false; return; }   // not cached: things still loading in get collected on the first step
+    const todo = list.map((s) => s.m.geometry).filter((g) => !g.boundsTree && g.attributes.position.count > 300);
+    const idle = window.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 8 }), 50));
+    const step = (dl) => { while (todo.length && dl.timeRemaining() > 4) { const g = todo.pop(); if (!g.boundsTree) g.computeBoundsTree({ indirect: true }); } if (todo.length) idle(step); };
+    idle(step);
+  }
   function move(dt) {
     if (!walk) { if (visible()) freeTick(dt); else { held.clear(); vel.set(0, 0); } return; }
     const { path } = walk, left = path.total - walk.d;
@@ -432,6 +447,7 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
     const base = floorY ?? eye.y - graph.eye;
     for (const s of solids) if (s.box.distanceToPoint(eye) < 3) {
       near.push(s.m);
+      const g = s.m.geometry; if (!g.boundsTree && g.attributes.position.count > 300) g.computeBoundsTree({ indirect: true });   // built once, the first time we walk near it
       const b = s.box, wx = b.max.x - b.min.x, wz = b.max.z - b.min.z;
       if (Math.max(wx, wz) < 1.25 && b.max.y - b.min.y > 0.25 && b.max.y - b.min.y < 1.9 && b.min.y < base + 0.45 && b.max.y > base + 0.3) props.push(b);   // a free-standing prop: chairs, A-boards, stools, bins: solid as a whole, no slipping between its legs
       if (Math.min(s.box.max.x - s.box.min.x, s.box.max.z - s.box.min.z) > 0.7) floors.push(s.m);   // only wide things are walked on: floors, steps, platforms (not stool feet)
