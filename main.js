@@ -206,8 +206,13 @@ const lookHint = document.createElement('div'); lookHint.className = 'lookhint';
 const AIM_LISTS = () => ({ room: hsEls, warehouse: whEls, lab: labEls })[state.view];
 const mouseLookHere = () => !!NAV[state.view] && canLook() && !inspector.active && !(state.view === 'lab' && !labChosen);
 const locked = () => document.pointerLockElement === canvas;
-let aimed = null, aimLab = null, aimRow = false, noLock = false;
-document.addEventListener('pointerlockerror', () => { noLock = true; lookHint.textContent = 'Drag to look around'; });
+let aimed = null, aimLab = null, aimRow = false, noLock = false, lockFails = 0, lockGone = 0;
+// Chrome refuses a re-lock for about a second after Esc; that is not "this browser can't lock", so only give up after
+// several refusals in a row, and never because of one that came straight after a release.
+document.addEventListener('pointerlockerror', () => {
+  if (performance.now() - lockGone > 1600 && ++lockFails >= 3) { noLock = true; lookHint.textContent = 'Drag to look around'; }
+});
+const tryLock = () => { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch {} };
 const CENTER = () => ({ clientX: innerWidth / 2, clientY: innerHeight / 2 });
 function setAim(el) {
   if (aimed === el) return;
@@ -251,7 +256,7 @@ addEventListener('pointerdown', (e) => {                                        
     else if (aimLab) { location.hash = '#/lab/' + aimLab.id; }
     return;
   }
-  if (mouseLookHere() && e.button === 0 && !noLock) { try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch {} }   // if the browser says no, dragging still works
+  if (mouseLookHere() && e.button === 0 && !noLock) tryLock();                   // if the browser says no, dragging still works
 }, true);
 addEventListener('click', (e) => { if (e.target === canvas && locked()) e.stopImmediatePropagation(); }, true);
 document.addEventListener('mousemove', (e) => {
@@ -260,7 +265,7 @@ document.addEventListener('mousemove', (e) => {
   L.tYaw += e.movementX * 0.11; L.yaw = L.tYaw;
   L.tPitch = THREE.MathUtils.clamp(L.tPitch - e.movementY * 0.09, lo, hi); L.pitch = L.tPitch;
 });
-document.addEventListener('pointerlockchange', () => { if (!locked()) setAim(null); });
+document.addEventListener('pointerlockchange', () => { if (locked()) lockFails = 0; else { lockGone = performance.now(); setAim(null); } });
 // 冷柜触摸屏上的电子菜单（同一页手写便签）：指针移上去那一行涂上荧光笔；
 // 点培养肉那几行 → 在冷柜里打开这件商品下单；点堂食 → 去吧台试吃；划掉的那行今天没有
 const menuRay = new THREE.Raycaster(), menuNdc = new THREE.Vector2();

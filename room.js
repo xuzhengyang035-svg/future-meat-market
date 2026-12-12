@@ -913,9 +913,45 @@ export function createRoom(env) {
   // 每张桌子的布不一样：红格子棉布、绿白格子塑料台布、只铺一条格子桌旗、一张没铺；桌上是不同时刻的样子（刚吃完 / 刚摆好）
   const TT = 0.741, TW = 2.9, TD = 1.25;
   const darkWood = userMat('wood_dark.webp', 1, 1, { size: 0.9 }).map;
+  // One bench of a picnic table pulled loose and left crooked, the way people leave them: the seat boards, rail and bolts
+  // on that side come out of the frame mesh into a bench of their own (two plank legs added, the cross-bars sawn off
+  // just outside the A-frame), then it is turned a few degrees and pushed back. Model space: benches sit at |x| 0.78–1.12.
+  function looseBench(pic, { side = -1, ry = 0.14, out = 0.12, slide = 0 }) {
+    let m = null; pic.traverse((c) => { if (c.isMesh && c.name === 'Cube003') m = c; });
+    if (!m) return;
+    const src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    const P = src.attributes.position, CUT = 0.74, onSide = (i) => side * P.getX(i) > CUT && P.getY(i) < 0.4;
+    const keep = [], bench = [];
+    for (let t = 0; t < P.count; t += 3) (onSide(t) && onSide(t + 1) && onSide(t + 2) ? bench : keep).push(t);
+    const pick = (tris, f) => {
+      const geo = new THREE.BufferGeometry();
+      for (const [name, a] of Object.entries(src.attributes)) {
+        const arr = new a.array.constructor(tris.length * 3 * a.itemSize);
+        tris.forEach((t, k) => { for (let v = 0; v < 3; v++) for (let c = 0; c < a.itemSize; c++) arr[(k * 3 + v) * a.itemSize + c] = a.array[(t + v) * a.itemSize + c]; });
+        geo.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize, a.normalized));
+      }
+      f?.(geo.attributes.position); geo.computeBoundingBox(); geo.computeBoundingSphere(); return geo;
+    };
+    m.geometry = pick(keep, (p) => { for (let i = 0; i < p.count; i++) if (side * p.getX(i) > CUT && p.getY(i) < 0.4) p.setX(i, side * CUT); });   // saw the cross-bar stubs off
+    const cx = side * 0.95, geo = pick(bench); geo.translate(-cx, 0, 0); geo.computeBoundingBox(); geo.computeBoundingSphere();
+    const b = new THREE.Mesh(geo, m.material); b.name = 'looseBench';
+    b.position.set(cx, 0, 0).applyMatrix4(m.matrix); b.quaternion.copy(m.quaternion); b.scale.copy(m.scale);
+    b.rotateY(ry); b.position.x += side * out; b.position.z += slide;
+    for (const z of [-1.18, 1.18]) {                                               // plank legs where the cross-bars used to hold it
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.31, 0.045), m.material); leg.position.set(0, 0.155, z); b.add(leg);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 0.06), m.material); foot.position.set(0, 0.0175, z); b.add(foot);
+    }
+    // walking: the whole bench is a row of small round keep-outs along its length, so you glide along it; its own legs and
+    // boards are left out of the collision rays (a leg on its own read as a knee-high box and caught your feet at the end)
+    const pts = []; for (let z = -1.45; z <= 1.451; z += 0.25) pts.push([0, 0.25, z]);
+    b.userData.post = { r: 0.17, pts };
+    b.castShadow = b.receiveShadow = true; m.parent.add(b);
+  }
   const table = (x, z, ry, o) => {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; room.add(g);
-    model('wooden_picnic_table', { pos: [0, 0, 0], rot: Math.PI / 2, scale: 1, parent: g }).traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.map = darkWood; m.material.color.set(0xd8ccc0); } });
+    const pic = model('wooden_picnic_table', { pos: [0, 0, 0], rot: Math.PI / 2, scale: 1, parent: g });
+    pic.traverse((m) => { if (m.isMesh) { m.material = m.material.clone(); m.material.map = darkWood; m.material.color.set(0xd8ccc0); } });
+    if (o.loose) looseBench(pic, o.loose);
     if (o.cloth) {
       const drop = o.drop ?? 0.22, cw = o.cw, cd = o.cd, FW = cw ?? TW + 2 * drop, FD = cd ?? TD + 2 * drop;
       g.add(tablecloth({ w: TW, d: TD, drop, top: TT, mat: clothMat(o.cloth, FW, FD), seed: o.seed, slip: o.slip || [0, 0], twist: o.twist || 0, push: o.push, stiff: o.stiff ?? 0.3, cw, cd }));
@@ -937,7 +973,7 @@ export function createRoom(env) {
     items: (g, y) => { condiments(g, 0.55, y, -0.15); tent(g, 0.2, y, -0.2, [['RATE US', 30, '#222', 0.4, 700], ['get a £3.00 coupon', 24, '#7a2420', 0.72, 600]]); } });
   table(-5.0, 1.0, 0, { cloth: 'oilcloth', seed: 8, slip: [-0.09, 0.03], twist: -0.015, stiff: 0.85, drop: 0.17, state: 'set', clear: [[-0.05, 0, 0.2], [0.3, 0.2, 0.2]],
     items: (g, y) => { condiments(g, -0.05, y, 0.0); box(0.34, 0.012, 0.26, M.red, 0.3, y + 0.006, 0.2, g); } });
-  table(-2.1, 0.7, Math.PI / 2, { cloth: 'tartan2', cw: 0.62, cd: TD + 0.5, drop: 0.25, seed: 12, slip: [0.45, 0.02], twist: 0.04, stiff: 0.2, state: 'used', clear: [[0.4, -0.05, 0.2], [-0.1, -0.2, 0.1]],
+  table(-2.1, 0.7, Math.PI / 2, { loose: { side: -1, ry: -0.18, out: 0.2, slide: 0.04 }, cloth: 'tartan2', cw: 0.62, cd: TD + 0.5, drop: 0.25, seed: 12, slip: [0.45, 0.02], twist: 0.04, stiff: 0.2, state: 'used', clear: [[0.4, -0.05, 0.2], [-0.1, -0.2, 0.1]],
     items: (g, y) => { condiments(g, 0.4, y, -0.05); tent(g, -0.1, y, -0.2, [['REFER A FRIEND', 26, '#222', 0.4, 700], ['£3.00 off first order', 24, '#7a2420', 0.72, 600]]); } });
   // 前面靠窗一张小方桌：钢腿、蓝格子布垂得长一点，桌上只有烟灰缸和一杯没喝完的茶；两把塑料椅
   { const g = new THREE.Group(); g.position.set(-4.3, 0, 2.77); g.rotation.y = 0.12; room.add(g);
@@ -1386,7 +1422,8 @@ export function createRoom(env) {
   { const c3 = ageChair(model('plastic_monobloc_chair_01', { pos: [-2.92, 0, -1.38], rot: 2.4, parent: room }), { tint: 0xd6d4cc, grime: 0.8, scratch: 0.5, dirt: 'SurfaceImperfections013', seed: 3 });      // 第一张桌子尽头（让出冷柜前面站人的地方）；发灰、脏
     const cu = seatCushion({ mat: pbr('floral_jacquard', 0.38, 0.36, { size: 0.4, color: 0xfff4e8 }), seed: 7, sag: 1.2, dirt: 0.55, h: 0.05 }); cu.position.set(-0.015, 0.445, 0.07); cu.rotation.y = -0.1; c3.add(cu); }   // 褪色的提花布垫，塌得厉害
   { const c5 = ageChair(model('plastic_monobloc_chair_01', { pos: [-0.42, 0, 1.3], rot: 0.9, parent: room }), { tint: 0xe8dcc0, grime: 0.55, scratch: 0.7, dirt: 'SurfaceImperfections009', seed: 5 });       // 第三张桌子尽头，被拉开；晒黄
-    const cu = seatCushion({ mat: pbr('denim_fabric_03', 0.38, 0.36, { size: 0.35, color: 0xd0d8e0 }), seed: 11, sag: 1, dirt: 0.55, h: 0.04 }); cu.position.set(0.02, 0.445, 0.05); cu.rotation.y = 0.12; c5.add(cu); }   // 旧牛仔布垫
+    const cu = seatCushion({ mat: pbr('denim_fabric_03', 0.38, 0.36, { size: 0.35, color: 0xd0d8e0 }), seed: 11, sag: 1, dirt: 0.55, h: 0.04 }); cu.position.set(0.02, 0.445, 0.05); cu.rotation.y = 0.12; c5.add(cu);
+    c5.userData.post = { r: 0.3, pts: [[0, 0.4, 0]] }; }   // 旧牛仔布垫；椅子按圆柱挡人，和旁边歪着的长凳之间不会卡住脚
   ageChair(model('plastic_monobloc_chair_01', { pos: [-6.5, 0, -3.5], rot: 0.25, parent: room }), { tint: 0xd2ccbc, grime: 1, scratch: 0.9, dirt: 'SurfaceImperfections003', scr: 'Scratches003', seed: 6 });   // 墙角一把（这款椅子的模型不能套叠，摞起来一定穿插，所以不摞）；最旧、最脏
   model('WetFloorSign_01', { pos: [1.3, 0, -0.75], rot: 0.5, scale: 1.25, parent: room }).userData.post = { r: 0.25, pts: [[0, 0.3, 0]] };   // a round keep-out you slide round (its box next to the stools left no way through)
   model('trashbag', { pos: [-3.5, 0, -3.62], rot: 1, parent: room }); model('trashbag', { pos: [-3.62, 0, -3.05], rot: 2.2, scale: 0.85, parent: room });   // 冷柜左边，不贴着冷柜
