@@ -375,7 +375,7 @@ export function createRoom(env) {
     s.userData.post = { r: SR, pts: [[0, 0.4, 0]] };                                // walking: one circle round the upright stool (see nav.js)
     return s;
   };
-  for (const x of [-0.4, 2.15]) { stool(counter).position.set(x, 0, FZ + 0.45); blob(x, FZ + 0.45, 0.55); }
+  for (const x of [0.0, 2.15]) { stool(counter).position.set(x, 0, FZ + 0.45); blob(x, FZ + 0.45, 0.55); }
   // 歪斜的一把：底座靠吧台一侧的边缘着地当支点，往吧台倒，坐垫边缘靠在吧台正面的不锈钢板上（重心在支点和靠点之间，靠摩擦力站住）。
   //   支点离吧台面板 d = 0.26 m，坐垫最外沿离支点高 0.765 m → 倾角 θ = asin(d / 0.765) ≈ 20°；
   //   这时坐垫碰到面板的高度是 0.72 m（面板 0.13–0.97 m 之间），立柱离脚踏杆还有 20 cm，不会碰到。
@@ -973,7 +973,7 @@ export function createRoom(env) {
     items: (g, y) => { condiments(g, 0.55, y, -0.15); tent(g, 0.2, y, -0.2, [['RATE US', 30, '#222', 0.4, 700], ['get a £3.00 coupon', 24, '#7a2420', 0.72, 600]]); } });
   table(-5.0, 1.0, 0, { cloth: 'oilcloth', seed: 8, slip: [-0.09, 0.03], twist: -0.015, stiff: 0.85, drop: 0.17, state: 'set', clear: [[-0.05, 0, 0.2], [0.3, 0.2, 0.2]],
     items: (g, y) => { condiments(g, -0.05, y, 0.0); box(0.34, 0.012, 0.26, M.red, 0.3, y + 0.006, 0.2, g); } });
-  table(-2.1, 0.7, Math.PI / 2, { loose: { side: -1, ry: -0.18, out: 0.2, slide: 0.04 }, cloth: 'tartan2', cw: 0.62, cd: TD + 0.5, drop: 0.25, seed: 12, slip: [0.45, 0.02], twist: 0.04, stiff: 0.2, state: 'used', clear: [[0.4, -0.05, 0.2], [-0.1, -0.2, 0.1]],
+  table(-2.1, 0.7, Math.PI / 2, { loose: { side: -1, ry: -0.18, out: 0.2, slide: -0.25 }, cloth: 'tartan2', cw: 0.62, cd: TD + 0.5, drop: 0.25, seed: 12, slip: [0.45, 0.02], twist: 0.04, stiff: 0.2, state: 'used', clear: [[0.4, -0.05, 0.2], [-0.1, -0.2, 0.1]],
     items: (g, y) => { condiments(g, 0.4, y, -0.05); tent(g, -0.1, y, -0.2, [['REFER A FRIEND', 26, '#222', 0.4, 700], ['£3.00 off first order', 24, '#7a2420', 0.72, 600]]); } });
   // 前面靠窗一张小方桌：钢腿、蓝格子布垂得长一点，桌上只有烟灰缸和一杯没喝完的茶；两把塑料椅
   { const g = new THREE.Group(); g.position.set(-4.3, 0, 2.77); g.rotation.y = 0.12; room.add(g);

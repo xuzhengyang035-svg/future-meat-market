@@ -523,9 +523,21 @@ export function createNav({ scene, graph, camera, eye, look, home, visible, onSt
       } else { qx += mx; qz += mz; }
       const inProp = (x, z) => props.some((b) => x > b.min.x - R * 0.6 && x < b.max.x + R * 0.6 && z > b.min.z - R * 0.6 && z < b.max.z + R * 0.6 && !(P.x > b.min.x - R * 0.6 && P.x < b.max.x + R * 0.6 && P.z > b.min.z - R * 0.6 && P.z < b.max.z + R * 0.6));
       if (inProp(qx, qz)) { if (!inProp(qx, P.z)) qz = P.z; else if (!inProp(P.x, qz)) qx = P.x; else { qx = P.x; qz = P.z; } }
+      const sx = qx - P.x, sz = qz - P.z, S = Math.hypot(sx, sz);                   // the step you meant to take this frame
       for (const c of posts) {                                                      // round stools: step out to the rim, so you glide past instead of sticking
-        const dx = qx - c.x, dz = qz - c.z, dd = Math.hypot(dx, dz), need = c.r + R * 0.75;
-        if (dd < need) { const k = dd > 1e-4 ? need / dd : 0; qx = c.x + (dd > 1e-4 ? dx : P.x - c.x || 1e-3) * (k || 1); qz = c.z + (dd > 1e-4 ? dz : P.z - c.z) * (k || 1); }
+        let dx = qx - c.x, dz = qz - c.z, dd = Math.hypot(dx, dz);
+        const need = c.r + R * 0.75;
+        if (dd >= need) continue;
+        if (dd < 1e-4) { dx = P.x - c.x || 1e-3; dz = P.z - c.z; dd = Math.hypot(dx, dz); }
+        const nx = dx / dd, nz = dz / dd;
+        qx = c.x + nx * need; qz = c.z + nz * need;
+        if (S > 1e-5 && sx * nx + sz * nz < 0) {                                    // walking into it, even head-on: carry on round it
+          const tx = -nz, tz = nx, along = sx * tx + sz * tz;                        // the side you lean towards wins; dead centre goes left
+          const slide = Math.max(Math.abs(along), S * 0.7) * (along < 0 ? -1 : 1);
+          qx += tx * slide; qz += tz * slide;
+          const ex = qx - c.x, ez = qz - c.z, ed = Math.hypot(ex, ez) || 1;
+          qx = c.x + (ex / ed) * need; qz = c.z + (ez / ed) * need;
+        }
       }
       if (near.length) [qx, qz] = pushOut(qx, qz, base);                            // already brushing something: ease back out of it
       if (outOfBounds(P.x, P.z, qx, P.z)) qx = P.x;
